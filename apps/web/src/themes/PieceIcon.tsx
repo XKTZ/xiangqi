@@ -1,6 +1,6 @@
 import type { PieceKind } from '@xq/engine';
 
-/** 'P+' = 过了河的兵 / 卒：能横走了，换一个更威风的图（持矛 + 军衔）。 */
+/** 'P+' = 过了河的兵 / 卒：能横走了，换一个更威风的图（手持长矛）。 */
 export type IconKind = PieceKind | 'P+';
 
 interface ShapeProps {
@@ -17,51 +17,44 @@ interface ShapeProps {
  */
 export function PieceShapes({ kind, fill, cut }: ShapeProps) {
   switch (kind) {
-    // 帅：三尖王冠 + 宝石
+    // 帅：国际象棋的王（十字 + 冠 + 领圈 + 底座）
     case 'K':
       return (
         <>
-          <path fill={fill} d="M8 35 L9.5 15.5 L17.5 24 L24 10.5 L30.5 24 L38.5 15.5 L40 35 Z" />
-          <rect fill={fill} x={7.5} y={37} width={33} height={5.5} rx={2} />
-          <circle fill={fill} cx={9.5} cy={12.5} r={3} />
-          <circle fill={fill} cx={24} cy={7.5} r={3.2} />
-          <circle fill={fill} cx={38.5} cy={12.5} r={3} />
-          <circle fill={cut} cx={24} cy={28.5} r={3} />
+          <rect fill={fill} x={22.3} y={1.5} width={3.4} height={9.5} rx={1.2} />
+          <rect fill={fill} x={18.8} y={3.9} width={10.4} height={3.4} rx={1.2} />
+          <path fill={fill} d="M17 22.5 C13 19.5 12.2 14.5 15 11.8 C19 9.6 29 9.6 33 11.8 C35.8 14.5 35 19.5 31 22.5 Z" />
+          <rect fill={fill} x={14} y={23.3} width={20} height={3.6} rx={1.8} />
+          <path fill={fill} d="M17.8 27.6 C17.8 32 15.5 35 13 37.8 L35 37.8 C32.5 35 30.2 32 30.2 27.6 Z" />
+          <rect fill={fill} x={9} y={38.5} width={30} height={5.5} rx={2.2} />
         </>
       );
-    // 仕：文官半身像（乌纱帽 + 圆脸 + 官袍 + 笏板）
+    // 仕：弱一点的后（只有三个尖的小冠，比王矮一号）
     case 'A':
       return (
         <>
-          <path fill={fill} d="M17.5 11 C17.5 4.5 30.5 4.5 30.5 11 Z" />
-          <rect fill={fill} x={15.5} y={10} width={17} height={3.6} rx={1.6} />
-          <rect fill={fill} x={3.5} y={8.6} width={14} height={3.2} rx={1.6} />
-          <rect fill={fill} x={30.5} y={8.6} width={14} height={3.2} rx={1.6} />
-          <circle fill={fill} cx={24} cy={20.2} r={5.6} />
-          <path fill={fill} d="M10.5 40 C10.5 31 16 27.2 24 27.2 C32 27.2 37.5 31 37.5 40 Z" />
-          <path fill="none" stroke={cut} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" d="M19.5 28.4 L24 33 L28.5 28.4" />
-          <rect fill={cut} x={22.6} y={32} width={2.8} height={8.5} rx={1.4} />
-          <rect fill={fill} x={8.5} y={40.5} width={31} height={4} rx={2} />
+          <circle fill={fill} cx={12.6} cy={10.6} r={2.4} />
+          <circle fill={fill} cx={24} cy={6.4} r={2.4} />
+          <circle fill={fill} cx={35.4} cy={10.6} r={2.4} />
+          <path fill={fill} d="M15 23 L12.4 12.6 L19.2 17.6 L24 8.6 L28.8 17.6 L35.6 12.6 L33 23 Z" />
+          <rect fill={fill} x={14.5} y={23.8} width={19} height={3.4} rx={1.7} />
+          <path fill={fill} d="M18.2 27.9 C18.2 32 16 35.2 13.8 37.8 L34.2 37.8 C32 35.2 29.8 32 29.8 27.9 Z" />
+          <rect fill={fill} x={10} y={38.5} width={28} height={5.5} rx={2.2} />
         </>
       );
-    // 相：侧面全身小象站在底座上（长鼻、耳朵、象牙、两条粗腿）
+    // 相：国际象棋主教（圆珠 + 尖顶法冠带斜切口 + 领圈 + 底座）
     case 'B':
       return (
         <>
+          <circle fill={fill} cx={24} cy={4.8} r={2.6} />
           <path
             fill={fill}
-            d="M20 9 C13 9 8 13 8 20 L8 31 C8 33 6.5 33.8 5.2 33 C3.8 32.2 2.6 33.8 3.6 35.2 C6 38.2 13 37.6 13 31.5 L13 27 C14.5 28.5 16 29 17.5 29 L17.5 38.5 L25.5 38.5 L25.5 31.5 L33 31.5 L33 38.5 L41 38.5 L41 22 C41 13 34 9 27 10.5 C25 9.5 22.5 9 20 9 Z"
+            d="M24 7.2 C29.8 11 32.5 15 32.5 18.8 C32.5 23 29 25.6 24 25.6 C19 25.6 15.5 23 15.5 18.8 C15.5 15 18.2 11 24 7.2 Z"
           />
-          <rect fill={fill} x={9} y={39.5} width={34} height={4.5} rx={2} />
-          <path
-            fill="none"
-            stroke={cut}
-            strokeWidth={2.1}
-            strokeLinecap="round"
-            d="M19.5 12.5 C26 12 28 17.5 26.5 22.5 C25.5 25.5 23 27 20 26"
-          />
-          <circle fill={cut} cx={13.5} cy={17} r={1.7} />
-          <path fill="none" stroke={cut} strokeWidth={2} strokeLinecap="round" d="M14.8 24.5 C13 27 11 27.6 9.4 27" />
+          <path fill="none" stroke={cut} strokeWidth={2.2} strokeLinecap="round" d="M26.8 12 L22.4 19" />
+          <rect fill={fill} x={15} y={26.3} width={18} height={3.5} rx={1.75} />
+          <path fill={fill} d="M19.3 30.5 C19.3 34 16.8 36 14 37.8 L34 37.8 C31.2 36 28.7 34 28.7 30.5 Z" />
+          <rect fill={fill} x={9.5} y={38.5} width={29} height={5.5} rx={2.2} />
         </>
       );
     // 马：国际象棋骑士剪影
@@ -70,23 +63,21 @@ export function PieceShapes({ kind, fill, cut }: ShapeProps) {
         <>
           <path
             fill={fill}
-            d="M14.5 38 C15 32 18 28 19.5 24.5 C17.5 25.5 15 26.5 12.5 26.5 L9 26.5 C6.8 26.5 5.8 24.6 6.8 22.6 L11 14 C12.2 11.4 14.4 9.4 17 8.4 L18.6 3.5 L21.6 7.4 C30 8.2 36.5 14.5 37.2 23.5 C37.6 28.5 36.8 33.5 36.5 38 Z"
+            d="M14.5 37.8 C15 32 18 28 19.5 24.5 C17.5 25.5 15 26.5 12.5 26.5 L9 26.5 C6.8 26.5 5.8 24.6 6.8 22.6 L11 14 C12.2 11.4 14.4 9.4 17 8.4 L18.6 3.5 L21.6 7.4 C30 8.2 36.5 14.5 37.2 23.5 C37.6 28.5 36.8 33.5 36.5 37.8 Z"
           />
-          <rect fill={fill} x={11.5} y={39} width={28} height={4.5} rx={2} />
+          <rect fill={fill} x={10.5} y={38.5} width={30} height={5.5} rx={2.2} />
           <circle fill={cut} cx={18} cy={14.5} r={2} />
           <path fill="none" stroke={cut} strokeWidth={2} strokeLinecap="round" d="M25 11.5 C30.5 14 33 19 33 25" />
         </>
       );
-    // 车：城堡塔楼（走法和国际象棋的车一样）
+    // 车：国际象棋的车（垛口 + 塔身 + 底座，左右对称）
     case 'R':
       return (
         <>
-          <path fill={fill} d="M10.5 4.5 h5.5 v4.5 h3.2 v-4.5 h5.6 v4.5 h3.2 v-4.5 h5.5 v11.5 H10.5 Z" />
-          <path fill={fill} d="M13.5 16 L34.5 16 L33 36.5 L15 36.5 Z" />
-          <rect fill={fill} x={9.5} y={37.5} width={29} height={6} rx={2} />
-          <rect fill={cut} x={12} y={13.2} width={24} height={1.8} rx={0.9} />
-          <path fill={cut} d="M20.5 36.5 V30.5 a3.5 3.5 0 0 1 7 0 V36.5 Z" />
-          <rect fill={cut} x={22.4} y={19.5} width={3.2} height={5.5} rx={1.6} />
+          <path fill={fill} d="M11 5 h6 v3.6 h4 v-3.6 h6 v3.6 h4 v-3.6 h6 v9 a1.6 1.6 0 0 1 -1.6 1.6 H12.6 a1.6 1.6 0 0 1 -1.6 -1.6 Z" />
+          <path fill={fill} d="M15.2 16.4 H32.8 L34.3 33 H13.7 Z" />
+          <rect fill={fill} x={11.5} y={33.7} width={25} height={4.1} rx={1.6} />
+          <rect fill={fill} x={9} y={38.5} width={30} height={5.5} rx={2.2} />
         </>
       );
     // 炮：炮管 + 炮车轮
@@ -103,41 +94,27 @@ export function PieceShapes({ kind, fill, cut }: ShapeProps) {
           <rect fill={fill} x={27} y={40} width={15} height={3.5} rx={1.75} />
         </>
       );
-    // 兵：戴尖盔的小兵
+    // 兵：国际象棋的兵（圆头 + 领圈 + 底座）
     case 'P':
       return (
         <>
-          <path fill={fill} d="M24 2.5 L26.2 7 L21.8 7 Z" />
-          <circle fill={fill} cx={24} cy={13} r={6.8} />
-          <rect fill={cut} x={17} y={13} width={14} height={2.2} rx={1.1} />
-          <rect fill={fill} x={15.5} y={20.8} width={17} height={4} rx={2} />
-          <path fill={fill} d="M19.5 25.5 C19.5 31 16.5 34.5 14 38 L34 38 C31.5 34.5 28.5 31 28.5 25.5 Z" />
-          <rect fill={fill} x={10.5} y={39} width={27} height={4.5} rx={2} />
+          <circle fill={fill} cx={24} cy={14.5} r={7.6} />
+          <rect fill={fill} x={15.5} y={22.7} width={17} height={3.5} rx={1.75} />
+          <path fill={fill} d="M19.6 26.9 C19.6 31.5 17 35 14 37.8 L34 37.8 C31 35 28.4 31.5 28.4 26.9 Z" />
+          <rect fill={fill} x={10} y={38.5} width={28} height={5.5} rx={2.2} />
         </>
       );
-    // 过河兵：盔上加三角旗、手持长矛、胸前两道军衔
+    // 过河兵：同一个兵，伸手握着一杆长矛
     case 'P+':
       return (
         <>
-          <path fill={fill} d="M20.5 1.5 L28 4.5 L20.5 7.5 Z" />
-          <rect fill={fill} x={19.4} y={1.5} width={2.2} height={6} rx={1} />
-          <circle fill={fill} cx={20.5} cy={13} r={6.8} />
-          <rect fill={cut} x={13.5} y={13} width={14} height={2.2} rx={1.1} />
-          <rect fill={fill} x={12} y={20.8} width={17} height={4} rx={2} />
-          <path fill={fill} d="M16 25.5 C16 31 13 34.5 10.5 38 L30.5 38 C28 34.5 25 31 25 25.5 Z" />
-          <path
-            fill="none"
-            stroke={cut}
-            strokeWidth={1.9}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M17.5 30 L20.5 28 L23.5 30 M17.5 34 L20.5 32 L23.5 34"
-          />
-          <rect fill={fill} x={7} y={39} width={27} height={4.5} rx={2} />
-          <rect fill={fill} x={36.6} y={8} width={2.8} height={35.5} rx={1.4} />
-          <path fill={fill} d="M38 0.5 L42.2 9.5 L33.8 9.5 Z" />
-          <rect fill={fill} x={33.5} y={10} width={9} height={2.4} rx={1.2} />
-          <rect fill={fill} x={27} y={21.5} width={11} height={3.6} rx={1.8} />
+          <circle fill={fill} cx={20} cy={14.5} r={7.6} />
+          <rect fill={fill} x={11.5} y={22.7} width={28} height={3.5} rx={1.75} />
+          <path fill={fill} d="M15.6 26.9 C15.6 31.5 13 35 10 37.8 L30 37.8 C27 35 24.4 31.5 24.4 26.9 Z" />
+          <rect fill={fill} x={6} y={38.5} width={28} height={5.5} rx={2.2} />
+          <rect fill={fill} x={36.7} y={8.5} width={2.8} height={35.5} rx={1.4} />
+          <path fill={fill} d="M38.1 1.5 L42.4 9.8 L33.8 9.8 Z" />
+          <rect fill={fill} x={33.6} y={10.3} width={9} height={2.3} rx={1.15} />
         </>
       );
   }

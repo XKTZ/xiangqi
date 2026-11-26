@@ -103,10 +103,11 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   pictogram: {
     id: 'pictogram',
     pieces: {
-      style: 'disc',
+      style: 'bare',
+      // 黑白棋子：红方 = 白子，黑方 = 黑子
       ink: {
-        red: { body: '#c0362c', edge: '#8f241d', mark: '#fbfcfd' },
-        black: { body: '#22313a', edge: '#0f181d', mark: '#fbfcfd' },
+        red: { body: '#f6f5f2', edge: '#2b2a28', mark: '#2b2a28' },
+        black: { body: '#474542', edge: '#141312', mark: '#bdb9b1' },
       },
     },
     cells: null,
@@ -132,9 +133,10 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     id: 'squares',
     pieces: {
       style: 'bare',
+      // 黑白棋子：红方 = 白子，黑方 = 黑子
       ink: {
-        red: { body: '#d2412f', edge: '#7d1d16', mark: '#fde8df' },
-        black: { body: '#2b3a43', edge: '#0b1216', mark: '#dfe8ec' },
+        red: { body: '#f6f5f2', edge: '#2b2a28', mark: '#2b2a28' },
+        black: { body: '#474542', edge: '#141312', mark: '#bdb9b1' },
       },
     },
     cells: { light: '#eef3f5', dark: '#d6e1e6', palaceLight: '#f3ead9', palaceDark: '#e4d6bd', palaceLine: '#b39a73' },
