@@ -3,6 +3,7 @@ import {
   fileLabel,
   type Move,
   type NotationStyle,
+  onOwnHalf,
   opponent,
   type Position,
   rowOf,
@@ -11,8 +12,8 @@ import {
   squareAt,
 } from '@xq/engine';
 import { type MouseEvent, type PointerEvent, useRef } from 'react';
-import { PieceIconPaths } from '../../themes/PieceIcon.tsx';
-import { GLYPHS, type Theme } from '../../themes/themes.ts';
+import { PieceToken } from '../../themes/PieceToken.tsx';
+import type { CellColors, Theme } from '../../themes/themes.ts';
 
 const W = 560;
 const H = 620;
@@ -57,6 +58,8 @@ const POINT_MARKS: readonly (readonly [number, number])[] = [
   [7, 7],
   ...[3, 6].flatMap((r) => [0, 2, 4, 6, 8].map((c) => [r, c] as const)),
 ];
+
+const PALACE_DIAGONALS = `M${X(3)} ${Y(0)}L${X(5)} ${Y(2)}M${X(5)} ${Y(0)}L${X(3)} ${Y(2)}M${X(3)} ${Y(7)}L${X(5)} ${Y(9)}M${X(5)} ${Y(7)}L${X(3)} ${Y(9)}`;
 
 export function Board({ position, theme: t, notation, flipped, marks, landed, label, onSquare, onRightSquare }: BoardProps) {
   const rightStart = useRef<Square | null>(null);
@@ -128,82 +131,21 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
         </defs>
         <rect width={W} height={H} fill={`url(#wood-${t.id})`} />
 
-        <g stroke={t.line} strokeWidth={1.4} fill="none">
-          <rect x={34} y={34} width={492} height={552} strokeWidth={2.6} />
-          {ROW_IDS.map((r) => (
-            <line key={`h${r}`} x1={X(0)} y1={Y(r)} x2={X(8)} y2={Y(r)} />
-          ))}
-          {COL_IDS.map((c) =>
-            c === 0 || c === 8 ? (
-              <line key={`v${c}`} x1={X(c)} y1={Y(0)} x2={X(c)} y2={Y(9)} />
-            ) : (
-              <g key={`v${c}`}>
-                <line x1={X(c)} y1={Y(0)} x2={X(c)} y2={Y(4)} />
-                <line x1={X(c)} y1={Y(5)} x2={X(c)} y2={Y(9)} />
-              </g>
-            ),
-          )}
-          <path
-            d={`M${X(3)} ${Y(0)}L${X(5)} ${Y(2)}M${X(5)} ${Y(0)}L${X(3)} ${Y(2)}M${X(3)} ${Y(7)}L${X(5)} ${Y(9)}M${X(5)} ${Y(7)}L${X(3)} ${Y(9)}`}
-          />
-          {POINT_MARKS.map(([r, c]) =>
-            [-1, 1].flatMap((sxSign) =>
-              (c === 0 && sxSign < 0) || (c === 8 && sxSign > 0)
-                ? []
-                : [-1, 1].map((sySign) => (
-                    <path
-                      key={`m${r}-${c}-${sxSign}-${sySign}`}
-                      d={`M${X(c) + sxSign * 5} ${Y(r) + sySign * 14}V${Y(r) + sySign * 5}H${X(c) + sxSign * 14}`}
-                      strokeWidth={1.2}
-                    />
-                  )),
-            ),
-          )}
-        </g>
+        {t.cells ? <CellsBackground cells={t.cells} river={t.river} /> : <PointsBackground theme={t} flipped={flipped} />}
 
-        {t.riverText ? (
-          <g
-            fill={t.river}
-            fontFamily="var(--f-display)"
-            fontWeight={700}
-            fontSize={30}
-            textAnchor="middle"
-            dominantBaseline="central"
-            opacity={0.85}
-          >
-            <text x={X(2)} y={310}>
-              {flipped ? t.riverText[1] : t.riverText[0]}
-            </text>
-            <text x={X(6)} y={310} transform={`rotate(180 ${X(6)} 310)`}>
-              {flipped ? t.riverText[0] : t.riverText[1]}
-            </text>
-          </g>
-        ) : (
-          <text
-            x={280}
-            y={310}
-            fill={t.river}
-            fontFamily="var(--f-mono)"
-            fontSize={15}
-            letterSpacing={10}
-            textAnchor="middle"
-            dominantBaseline="central"
-            opacity={0.7}
-          >
-            RIVER
-          </text>
-        )}
-
-        <g fill={t.line} fontSize={12} textAnchor="middle" dominantBaseline="central" opacity={0.8}>
+        <g fill={t.line} fontSize={t.cells ? 10 : 12} textAnchor="middle" dominantBaseline="central" opacity={0.8}>
           {COL_IDS.map((x) => {
             const col = flipped ? 8 - x : x;
+            // 格子棋盘没有边距：坐标写在边上格子的角里（像 chess.com）
+            const bottom = t.cells ? { x: X(x) + 22, y: 600 } : { x: X(x), y: 608 };
+            const top = t.cells ? { x: X(x) - 22, y: 20 } : { x: X(x), y: 13 };
             return (
               <g key={`f${x}`}>
-                <text x={X(x)} y={608}>
+                <text x={bottom.x} y={bottom.y}>
                   {fileLabel(bottomSide, col, notation)}
                 </text>
                 {notation !== 'iccs' && (
-                  <text x={X(x)} y={13}>
+                  <text x={top.x} y={top.y}>
                     {fileLabel(topSide, col, notation)}
                   </text>
                 )}
@@ -213,46 +155,30 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
         </g>
 
         {marks.lastMove &&
-          [marks.lastMove.from, marks.lastMove.to].map((sq) => (
-            <rect key={`lm${sq}`} x={sx(sq) - 29} y={sy(sq) - 29} width={58} height={58} rx={8} fill={t.lastMove} />
-          ))}
+          [marks.lastMove.from, marks.lastMove.to].map((sq) =>
+            t.cells ? (
+              <rect key={`lm${sq}`} x={sx(sq) - 30} y={sy(sq) - 30} width={60} height={60} fill={t.lastMove} />
+            ) : (
+              <rect key={`lm${sq}`} x={sx(sq) - 29} y={sy(sq) - 29} width={58} height={58} rx={8} fill={t.lastMove} />
+            ),
+          )}
 
         {position.board.map((piece, sq) => {
           if (!piece) return null;
-          const color = piece.side === 'red' ? t.red : t.black;
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: 下标就是格子编号；key 含棋子身份，换子时重新挂载以播放动画
             <g key={`${sq}-${piece.side}${piece.kind}`} transform={`translate(${sx(sq)} ${sy(sq)})`}>
               <g className={landed === sq ? 'landed' : undefined}>
                 {marks.check === sq && <circle r={31} fill="none" stroke={t.check} strokeWidth={4} opacity={0.9} />}
-                <circle r={27} fill={t.disc} stroke={t.rim} strokeWidth={1.5} filter="url(#piece-shadow)" />
-                <circle r={22.5} fill="none" stroke={color} strokeWidth={1.6} />
+                <PieceToken
+                  piece={piece}
+                  theme={t}
+                  r={27}
+                  crossed={!onOwnHalf(piece.side, rowOf(sq))}
+                  halo={t.cells ? undefined : t.board}
+                  shadow="url(#piece-shadow)"
+                />
                 {marks.selected === sq && <circle r={27} fill="none" stroke={t.selected} strokeWidth={3.5} />}
-                {t.renderer === 'glyph' ? (
-                  <text
-                    fill={color}
-                    fontFamily="var(--f-display)"
-                    fontWeight={900}
-                    fontSize={27}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    y={1}
-                  >
-                    {GLYPHS[piece.side][piece.kind]}
-                  </text>
-                ) : (
-                  <g
-                    transform="translate(-14 -14) scale(1.1667)"
-                    fill="none"
-                    stroke={color}
-                    color={color}
-                    strokeWidth={1.9}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <PieceIconPaths kind={piece.kind} />
-                  </g>
-                )}
               </g>
             </g>
           );
@@ -326,5 +252,97 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
         })}
       </svg>
     </button>
+  );
+}
+
+/** 传统棋盘：棋子在交叉点上。 */
+function PointsBackground({ theme: t, flipped }: { theme: Theme; flipped: boolean }) {
+  return (
+    <>
+      <g stroke={t.line} strokeWidth={1.4} fill="none">
+        <rect x={34} y={34} width={492} height={552} strokeWidth={2.6} />
+        {ROW_IDS.map((r) => (
+          <line key={`h${r}`} x1={X(0)} y1={Y(r)} x2={X(8)} y2={Y(r)} />
+        ))}
+        {COL_IDS.map((c) =>
+          c === 0 || c === 8 ? (
+            <line key={`v${c}`} x1={X(c)} y1={Y(0)} x2={X(c)} y2={Y(9)} />
+          ) : (
+            <g key={`v${c}`}>
+              <line x1={X(c)} y1={Y(0)} x2={X(c)} y2={Y(4)} />
+              <line x1={X(c)} y1={Y(5)} x2={X(c)} y2={Y(9)} />
+            </g>
+          ),
+        )}
+        <path d={PALACE_DIAGONALS} />
+        {POINT_MARKS.map(([r, c]) =>
+          [-1, 1].flatMap((sxSign) =>
+            (c === 0 && sxSign < 0) || (c === 8 && sxSign > 0)
+              ? []
+              : [-1, 1].map((sySign) => (
+                  <path
+                    key={`m${r}-${c}-${sxSign}-${sySign}`}
+                    d={`M${X(c) + sxSign * 5} ${Y(r) + sySign * 14}V${Y(r) + sySign * 5}H${X(c) + sxSign * 14}`}
+                    strokeWidth={1.2}
+                  />
+                )),
+          ),
+        )}
+      </g>
+
+      {t.riverText ? (
+        <g
+          fill={t.river}
+          fontFamily="var(--f-display)"
+          fontWeight={700}
+          fontSize={30}
+          textAnchor="middle"
+          dominantBaseline="central"
+          opacity={0.85}
+        >
+          <text x={X(2)} y={310}>
+            {flipped ? t.riverText[1] : t.riverText[0]}
+          </text>
+          <text x={X(6)} y={310} transform={`rotate(180 ${X(6)} 310)`}>
+            {flipped ? t.riverText[0] : t.riverText[1]}
+          </text>
+        </g>
+      ) : (
+        <text
+          x={280}
+          y={310}
+          fill={t.river}
+          fontFamily="var(--f-mono)"
+          fontSize={15}
+          letterSpacing={10}
+          textAnchor="middle"
+          dominantBaseline="central"
+          opacity={0.7}
+        >
+          RIVER
+        </text>
+      )}
+    </>
+  );
+}
+
+/**
+ * 格子棋盘：每个交叉点画成一个 60×60 的格子，中心不变，所以选中 / 落点 / 箭头等标记全部通用。
+ * 九宫用暖色格子 + 虚线斜线标出；河是第 5、6 行之间的一条带。上下对称，翻转棋盘不用改。
+ */
+function CellsBackground({ cells, river }: { cells: CellColors; river: string }) {
+  return (
+    <>
+      {ROW_IDS.flatMap((r) =>
+        COL_IDS.map((c) => {
+          const palace = c >= 3 && c <= 5 && (r <= 2 || r >= 7);
+          const light = (r + c) % 2 === 0;
+          const fill = palace ? (light ? cells.palaceLight : cells.palaceDark) : light ? cells.light : cells.dark;
+          return <rect key={`s${r}-${c}`} x={X(c) - 30} y={Y(r) - 30} width={60} height={60} fill={fill} />;
+        }),
+      )}
+      <path d={PALACE_DIAGONALS} stroke={cells.palaceLine} strokeWidth={2} strokeDasharray="4 5" opacity={0.8} fill="none" />
+      <rect x={X(0) - 30} y={Y(5) - 34} width={540} height={8} fill={river} />
+    </>
   );
 }

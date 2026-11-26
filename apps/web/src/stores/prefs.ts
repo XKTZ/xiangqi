@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { createStore, useStore } from '../lib/store.ts';
+import { THEME_IDS } from '../themes/themes.ts';
 
 const browserLang = (): 'zh' | 'en' => (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en');
 
 /** 显示偏好：纯本地，从不上传。每个字段 .catch 回落默认值，旧数据或被改坏的数据都不会让页面崩。 */
 const Prefs = z.object({
-  theme: z.enum(['classic', 'ink', 'pictogram']).catch('classic'),
+  theme: z.enum(THEME_IDS).catch('classic'),
   notation: z.enum(['auto', 'cn', 'wxf', 'iccs']).catch('auto'),
   lang: z.enum(['zh', 'en']).catch(browserLang),
   /** 辅助：显示双方控制范围（相当于提示，默认关）。 */

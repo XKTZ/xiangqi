@@ -1,11 +1,40 @@
 import type { NotationStyle, PieceKind, Side } from '@xq/engine';
 
-export type ThemeId = 'classic' | 'ink' | 'pictogram';
+export const THEME_IDS = ['classic', 'ink', 'pictogram', 'squares'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+
+/** 图标棋子每一方的配色。 */
+export interface SideInk {
+  /** disc：棋子底色；bare：图标填色。 */
+  readonly body: string;
+  /** disc：棋子外圈；bare：图标外轮廓。 */
+  readonly edge: string;
+  /** disc：图标颜色；bare：图标上镂空细节的颜色。 */
+  readonly mark: string;
+}
+
+/**
+ * 棋子画法：
+ * - glyph：浅色圆棋子 + 汉字
+ * - disc：整颗染成红 / 黑的圆棋子 + 反白图标
+ * - bare：没有圆盘，图标本身就是棋子（带轮廓与投影）
+ */
+export type PieceLook = { readonly style: 'glyph' } | { readonly style: 'disc' | 'bare'; readonly ink: Readonly<Record<Side, SideInk>> };
+
+/** 格子棋盘的配色；null = 传统交叉点棋盘。 */
+export interface CellColors {
+  readonly light: string;
+  readonly dark: string;
+  readonly palaceLight: string;
+  readonly palaceDark: string;
+  readonly palaceLine: string;
+}
 
 /** 一个主题 = 棋盘配色 + 棋子画法 + 默认记谱。纯客户端，后端不知道。 */
 export interface Theme {
   readonly id: ThemeId;
-  readonly renderer: 'glyph' | 'icon';
+  readonly pieces: PieceLook;
+  readonly cells: CellColors | null;
   readonly notation: NotationStyle;
   readonly riverText: readonly [string, string] | null;
   readonly board: string;
@@ -29,7 +58,8 @@ export interface Theme {
 export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   classic: {
     id: 'classic',
-    renderer: 'glyph',
+    pieces: { style: 'glyph' },
+    cells: null,
     notation: 'cn',
     riverText: ['楚　河', '漢　界'],
     board: '#e6c189',
@@ -50,7 +80,8 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   },
   ink: {
     id: 'ink',
-    renderer: 'glyph',
+    pieces: { style: 'glyph' },
+    cells: null,
     notation: 'cn',
     riverText: ['楚　河', '漢　界'],
     board: '#23292a',
@@ -71,7 +102,14 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   },
   pictogram: {
     id: 'pictogram',
-    renderer: 'icon',
+    pieces: {
+      style: 'disc',
+      ink: {
+        red: { body: '#c0362c', edge: '#8f241d', mark: '#fbfcfd' },
+        black: { body: '#22313a', edge: '#0f181d', mark: '#fbfcfd' },
+      },
+    },
+    cells: null,
     notation: 'wxf',
     riverText: null,
     board: '#dfe7ea',
@@ -90,9 +128,35 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     controlBlack: '#22313a',
     controlText: '#ffffff',
   },
+  squares: {
+    id: 'squares',
+    pieces: {
+      style: 'bare',
+      ink: {
+        red: { body: '#d2412f', edge: '#7d1d16', mark: '#fde8df' },
+        black: { body: '#2b3a43', edge: '#0b1216', mark: '#dfe8ec' },
+      },
+    },
+    cells: { light: '#eef3f5', dark: '#d6e1e6', palaceLight: '#f3ead9', palaceDark: '#e4d6bd', palaceLine: '#b39a73' },
+    notation: 'wxf',
+    riverText: null,
+    board: '#c9d7de',
+    board2: '#c9d7de',
+    line: '#4f6370',
+    river: '#9fbccb',
+    disc: '#fbfcfd',
+    rim: '#9fb2bd',
+    red: '#d2412f',
+    black: '#2b3a43',
+    selected: '#2563eb',
+    target: 'rgba(37,99,235,.7)',
+    lastMove: 'rgba(250,204,21,.38)',
+    check: '#e11d48',
+    controlRed: '#c0362c',
+    controlBlack: '#22313a',
+    controlText: '#ffffff',
+  },
 };
-
-export const THEME_IDS: readonly ThemeId[] = ['classic', 'ink', 'pictogram'];
 
 export const GLYPHS: Readonly<Record<Side, Readonly<Record<PieceKind, string>>>> = {
   red: { K: '帥', A: '仕', B: '相', N: '傌', R: '俥', C: '炮', P: '兵' },

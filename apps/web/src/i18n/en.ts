@@ -129,6 +129,7 @@ export const en: Record<MessageKey, string> = {
   'theme.classic': 'Wood',
   'theme.ink': 'Ink',
   'theme.pictogram': 'Pictogram',
+  'theme.squares': 'Squares',
   'notation.auto': 'Theme default',
   'notation.cn': 'Chinese 炮二平五',
   'notation.wxf': 'WXF C2.5',
@@ -147,6 +148,7 @@ export const en: Record<MessageKey, string> = {
   'piece.R': 'Chariot',
   'piece.C': 'Cannon',
   'piece.P': 'Soldier',
+  'piece.crossed': 'Soldier across the river (can also move sideways)',
 
   'toast.exposesKing': 'That move would leave your general in check',
   'toast.notYourSide': 'It is not your turn',

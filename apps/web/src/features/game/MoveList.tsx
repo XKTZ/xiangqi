@@ -17,10 +17,20 @@ export function MoveList({ game, playback }: { game: GameRecord; playback: Playb
   const { notation } = useDisplay();
   const listRef = useRef<HTMLDivElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 显示的手数变化时滚动到当前着法
+  // 显示的手数变化时，只滚动着法列表自己，让当前着法可见。
+  // 不用 scrollIntoView：它会连整个页面一起滚，手机上列表在棋盘下方，每走一步页面就往下跳。
   useEffect(() => {
-    const current = listRef.current?.querySelector('.cur');
-    if (current instanceof HTMLElement) current.scrollIntoView({ block: 'nearest' });
+    const list = listRef.current;
+    const current = list?.querySelector('.cur');
+    if (!list) return;
+    if (!(current instanceof HTMLElement)) {
+      if (playback.shown === 0) list.scrollTop = 0; // 回到开局：列表回到顶部
+      return;
+    }
+    const box = list.getBoundingClientRect();
+    const cur = current.getBoundingClientRect();
+    if (cur.top < box.top) list.scrollTop += cur.top - box.top;
+    else if (cur.bottom > box.bottom) list.scrollTop += cur.bottom - box.bottom;
   }, [playback.shown]);
 
   const startsWithBlack = game.start.turn === 'black';

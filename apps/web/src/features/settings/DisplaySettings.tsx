@@ -1,56 +1,36 @@
 import { useT } from '../../i18n/index.ts';
 import { setPref, usePrefs } from '../../stores/prefs.ts';
-import { PieceIcon, PieceIconPaths } from '../../themes/PieceIcon.tsx';
-import { GLYPHS, PIECE_KINDS, THEME_IDS, THEMES, type ThemeId } from '../../themes/themes.ts';
+import { PieceIcon } from '../../themes/PieceIcon.tsx';
+import { PieceToken } from '../../themes/PieceToken.tsx';
+import { PIECE_KINDS, THEME_IDS, THEMES, type ThemeId } from '../../themes/themes.ts';
 
 function ThemePreview({ id }: { id: ThemeId }) {
   const th = THEMES[id];
-  const piece = (x: number, side: 'red' | 'black', kind: 'K' | 'N') => {
-    const color = side === 'red' ? th.red : th.black;
-    return (
-      <g key={side}>
-        <circle cx={x} cy={30} r={13} fill={th.disc} stroke={th.rim} />
-        {th.renderer === 'glyph' ? (
-          <text
-            x={x}
-            y={31}
-            fill={color}
-            fontFamily="var(--f-display)"
-            fontWeight={900}
-            fontSize={14}
-            textAnchor="middle"
-            dominantBaseline="central"
-          >
-            {GLYPHS[side][kind]}
-          </text>
-        ) : (
-          <g
-            transform={`translate(${x - 8} 22) scale(.667)`}
-            fill="none"
-            stroke={color}
-            color={color}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <PieceIconPaths kind={kind} />
-          </g>
-        )}
-      </g>
-    );
-  };
   return (
     <svg viewBox="0 0 96 60" aria-hidden="true">
       <rect width={96} height={60} fill={th.board} />
-      <g stroke={th.line} strokeWidth={1}>
-        <line x1={0} y1={12} x2={96} y2={12} />
-        <line x1={0} y1={48} x2={96} y2={48} />
-        <line x1={16} y1={0} x2={16} y2={60} />
-        <line x1={48} y1={0} x2={48} y2={60} />
-        <line x1={80} y1={0} x2={80} y2={60} />
+      {th.cells ? (
+        <>
+          <rect x={0} y={0} width={48} height={30} fill={th.cells.light} />
+          <rect x={48} y={0} width={48} height={30} fill={th.cells.dark} />
+          <rect x={0} y={30} width={48} height={30} fill={th.cells.dark} />
+          <rect x={48} y={30} width={48} height={30} fill={th.cells.light} />
+        </>
+      ) : (
+        <g stroke={th.line} strokeWidth={1}>
+          <line x1={0} y1={12} x2={96} y2={12} />
+          <line x1={0} y1={48} x2={96} y2={48} />
+          <line x1={16} y1={0} x2={16} y2={60} />
+          <line x1={48} y1={0} x2={48} y2={60} />
+          <line x1={80} y1={0} x2={80} y2={60} />
+        </g>
+      )}
+      <g transform="translate(28 30)">
+        <PieceToken piece={{ side: 'red', kind: 'K' }} theme={th} r={13} halo={th.cells ? undefined : th.board} />
       </g>
-      {piece(28, 'red', 'K')}
-      {piece(68, 'black', 'N')}
+      <g transform="translate(68 30)">
+        <PieceToken piece={{ side: 'black', kind: 'N' }} theme={th} r={13} halo={th.cells ? undefined : th.board} />
+      </g>
     </svg>
   );
 }
@@ -103,7 +83,7 @@ export function DisplaySettings({ flipped, onFlip }: { flipped: boolean; onFlip:
         </span>
       </label>
       <p className="hint">{t('assist.mouseHint')}</p>
-      {THEMES[prefs.theme].renderer === 'icon' && (
+      {THEMES[prefs.theme].pieces.style !== 'glyph' && (
         <div className="legend">
           {PIECE_KINDS.map((k) => (
             <span key={k}>
@@ -111,6 +91,10 @@ export function DisplaySettings({ flipped, onFlip }: { flipped: boolean; onFlip:
               {t(`piece.${k}`)}
             </span>
           ))}
+          <span>
+            <PieceIcon kind="P+" />
+            {t('piece.crossed')}
+          </span>
         </div>
       )}
     </section>
