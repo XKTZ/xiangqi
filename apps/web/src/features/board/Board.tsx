@@ -138,7 +138,7 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
             const col = flipped ? 8 - x : x;
             // 格子棋盘没有边距：坐标写在边上格子的角里（像 chess.com）
             const bottom = t.cells ? { x: X(x) + 22, y: 600 } : { x: X(x), y: 608 };
-            const top = t.cells ? { x: X(x) - 22, y: 20 } : { x: X(x), y: 13 };
+            const top = t.cells ? { x: X(x) + 22, y: 20 } : { x: X(x), y: 13 };
             return (
               <g key={`f${x}`}>
                 <text x={bottom.x} y={bottom.y}>
