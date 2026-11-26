@@ -30,3 +30,9 @@ bun run undeploy                  # 下线并删除全部数据
 bun run check   # Biome + 严格 TypeScript（每个包）+ 测试
 bun run fix     # 自动格式化
 ```
+
+## 素材与许可
+
+Pictogram 和图标格子主题的国际象棋棋子图形（王、后、象、马、车、兵）出自 Colin M.L. Burnett（Cburnett）的作品，
+来源 [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces)，按 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 使用。
+`apps/web/src/themes/StauntonPieces.tsx` 里做过改动（仕用缩小的后、过河兵加长矛、补画的炮），该文件里的图形同样以 CC BY-SA 3.0 提供。

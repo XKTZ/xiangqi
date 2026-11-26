@@ -157,6 +157,7 @@ export const en: Record<MessageKey, string> = {
   'piece.C': 'Cannon',
   'piece.P': 'Soldier',
   'piece.crossed': 'Soldier across the river (can also move sideways)',
+  'piece.credit': 'Piece artwork: Cburnett, CC BY-SA 3.0',
 
   'toast.exposesKing': 'That move would leave your general in check',
   'toast.notYourSide': 'It is not your turn',

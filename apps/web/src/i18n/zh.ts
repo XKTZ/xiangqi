@@ -154,6 +154,7 @@ export const zh = {
   'piece.C': '炮',
   'piece.P': '兵 / 卒',
   'piece.crossed': '过河兵（可横走）',
+  'piece.credit': '棋子图形：Cburnett，CC BY-SA 3.0',
 
   'toast.exposesKing': '这步会让己方被将或将帅照面，不允许',
   'toast.notYourSide': '现在不是你走',

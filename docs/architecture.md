@@ -165,7 +165,7 @@ chinese-chess/
 │        ├─ lib/             # store（~30 行，替代状态库）· router · api · socket
 │        ├─ stores/          # auth · prefs（主题 / 记谱 / 语言，zod 校验 localStorage）· toast
 │        ├─ i18n/            # zh.ts（基准）· en.ts（漏翻即编译错误）· index.ts
-│        ├─ themes/          # themes.ts（三套配色）· PieceIcon.tsx（图标棋子）
+│        ├─ themes/          # themes.ts（配色与棋子画法）· PieceToken.tsx（一颗棋子）· StauntonPieces.tsx（开源国际象棋棋子图）
 │        └─ features/
 │           ├─ board/        # Board.tsx：纯渲染，标记层 BoardMarks 留给以后的辅助功能
 │           ├─ game/         # GameArea（选子走子）· MoveList（着法 + 回放）· PlayerBar · usePlayback

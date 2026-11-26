@@ -1,5 +1,5 @@
 import type { Piece } from '@xq/engine';
-import { type IconKind, PieceShapes } from './PieceIcon.tsx';
+import { type IconKind, StauntonPiece } from './StauntonPieces.tsx';
 import { GLYPHS, type Theme } from './themes.ts';
 
 interface PieceTokenProps {
@@ -9,7 +9,7 @@ interface PieceTokenProps {
   readonly r: number;
   /** 兵 / 卒已过河（只影响图标主题的图）。 */
   readonly crossed?: boolean;
-  /** 没有圆盘的棋子在交叉点棋盘上要用棋盘色垫一圈，盖住穿过的格线。 */
+  /** 没有圆盘的棋子在交叉点棋盘上要用棋盘色垫一个圆，盖住穿过的格线。 */
   readonly halo?: string | undefined;
   /** 投影滤镜，例如 url(#piece-shadow)。小尺寸时不传。 */
   readonly shadow?: string | undefined;
@@ -17,10 +17,9 @@ interface PieceTokenProps {
 
 /** 一颗棋子，以 (0,0) 为中心。棋盘、吃子列表、主题预览共用。 */
 export function PieceToken({ piece, theme, r, crossed = false, halo, shadow }: PieceTokenProps) {
-  const look = theme.pieces;
   const k = r / 27;
 
-  if (look.style === 'glyph') {
+  if (theme.pieces.style === 'glyph') {
     const color = piece.side === 'red' ? theme.red : theme.black;
     return (
       <>
@@ -41,35 +40,15 @@ export function PieceToken({ piece, theme, r, crossed = false, halo, shadow }: P
     );
   }
 
-  const ink = look.ink[piece.side];
+  // staunton：棋盘色圆垫（可选）→ 棋子图
   const kind: IconKind = piece.kind === 'P' && crossed ? 'P+' : piece.kind;
-
-  if (look.style === 'disc') {
-    const s = (34 / 48) * k; // 图标约占棋子直径的 63%
-    return (
-      <>
-        <circle r={r} fill={ink.body} stroke={ink.edge} strokeWidth={1.5 * k} filter={shadow} />
-        <circle r={23 * k} fill="none" stroke="#ffffff" strokeWidth={1.2 * k} opacity={0.35} />
-        <g transform={`translate(${-24 * s} ${-24 * s}) scale(${s})`}>
-          <PieceShapes kind={kind} fill={ink.mark} cut={ink.body} />
-        </g>
-      </>
-    );
-  }
-
-  // bare：棋盘色光晕（可选）→ 深色外轮廓 → 填色本体
-  const s = (53 / 48) * k;
+  const s = (58 / 45) * k;
   return (
-    <g filter={shadow} transform={`translate(${-24 * s} ${-24 * s}) scale(${s})`}>
-      {halo && (
-        <g stroke={halo} strokeWidth={6.5} strokeLinejoin="round">
-          <PieceShapes kind={kind} fill={halo} cut={halo} />
-        </g>
-      )}
-      <g stroke={ink.edge} strokeWidth={2.6} strokeLinejoin="round">
-        <PieceShapes kind={kind} fill={ink.edge} cut={ink.edge} />
+    <>
+      {halo && <circle r={25 * k} fill={halo} />}
+      <g filter={shadow} transform={`translate(${-22.5 * s} ${-22.75 * s}) scale(${s})`}>
+        <StauntonPiece kind={kind} side={piece.side} />
       </g>
-      <PieceShapes kind={kind} fill={ink.body} cut={ink.mark} />
-    </g>
+    </>
   );
 }

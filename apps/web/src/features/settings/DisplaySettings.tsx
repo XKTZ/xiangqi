@@ -1,7 +1,7 @@
 import { useT } from '../../i18n/index.ts';
 import { setPref, usePrefs } from '../../stores/prefs.ts';
-import { PieceIcon } from '../../themes/PieceIcon.tsx';
 import { PieceToken } from '../../themes/PieceToken.tsx';
+import { type IconKind, StauntonPiece } from '../../themes/StauntonPieces.tsx';
 import { PIECE_KINDS, THEME_IDS, THEMES, type ThemeId } from '../../themes/themes.ts';
 
 function ThemePreview({ id }: { id: ThemeId }) {
@@ -31,6 +31,15 @@ function ThemePreview({ id }: { id: ThemeId }) {
       <g transform="translate(68 30)">
         <PieceToken piece={{ side: 'black', kind: 'N' }} theme={th} r={13} halo={th.cells ? undefined : th.board} />
       </g>
+    </svg>
+  );
+}
+
+/** 图例里的小图标：和棋盘上用的是同一套图。 */
+function LegendIcon({ kind }: { kind: IconKind }) {
+  return (
+    <svg width={22} height={22} viewBox="0 0 45 45" aria-hidden="true">
+      <StauntonPiece kind={kind} side="red" />
     </svg>
   );
 }
@@ -83,19 +92,26 @@ export function DisplaySettings({ flipped, onFlip }: { flipped: boolean; onFlip:
         </span>
       </label>
       <p className="hint">{t('assist.mouseHint')}</p>
-      {THEMES[prefs.theme].pieces.style !== 'glyph' && (
+      {THEMES[prefs.theme].pieces.style === 'staunton' && (
         <div className="legend">
           {PIECE_KINDS.map((k) => (
             <span key={k}>
-              <PieceIcon kind={k} />
+              <LegendIcon kind={k} />
               {t(`piece.${k}`)}
             </span>
           ))}
           <span>
-            <PieceIcon kind="P+" />
+            <LegendIcon kind="P+" />
             {t('piece.crossed')}
           </span>
         </div>
+      )}
+      {THEMES[prefs.theme].pieces.style === 'staunton' && (
+        <p className="hint">
+          <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces" target="_blank" rel="noreferrer">
+            {t('piece.credit')}
+          </a>
+        </p>
       )}
     </section>
   );

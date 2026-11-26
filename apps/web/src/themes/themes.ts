@@ -3,23 +3,14 @@ import type { NotationStyle, PieceKind, Side } from '@xq/engine';
 export const THEME_IDS = ['classic', 'ink', 'pictogram', 'squares'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
-/** 图标棋子每一方的配色。 */
-export interface SideInk {
-  /** disc：棋子底色；bare：图标填色。 */
-  readonly body: string;
-  /** disc：棋子外圈；bare：图标外轮廓。 */
-  readonly edge: string;
-  /** disc：图标颜色；bare：图标上镂空细节的颜色。 */
-  readonly mark: string;
-}
-
 /**
  * 棋子画法：
  * - glyph：浅色圆棋子 + 汉字
- * - disc：整颗染成红 / 黑的圆棋子 + 反白图标
- * - bare：没有圆盘，图标本身就是棋子（带轮廓与投影）
+ * - staunton：开源的国际象棋棋子图（见 StauntonPieces.tsx），红方白子、黑方黑子
  */
-export type PieceLook = { readonly style: 'glyph' } | { readonly style: 'disc' | 'bare'; readonly ink: Readonly<Record<Side, SideInk>> };
+export interface PieceLook {
+  readonly style: 'glyph' | 'staunton';
+}
 
 /** 格子棋盘的配色；null = 传统交叉点棋盘。 */
 export interface CellColors {
@@ -102,14 +93,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   },
   pictogram: {
     id: 'pictogram',
-    pieces: {
-      style: 'bare',
-      // 黑白棋子：红方 = 白子，黑方 = 黑子
-      ink: {
-        red: { body: '#f6f5f2', edge: '#2b2a28', mark: '#2b2a28' },
-        black: { body: '#474542', edge: '#141312', mark: '#bdb9b1' },
-      },
-    },
+    pieces: { style: 'staunton' },
     cells: null,
     notation: 'wxf',
     riverText: null,
@@ -131,14 +115,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   },
   squares: {
     id: 'squares',
-    pieces: {
-      style: 'bare',
-      // 黑白棋子：红方 = 白子，黑方 = 黑子
-      ink: {
-        red: { body: '#f6f5f2', edge: '#2b2a28', mark: '#2b2a28' },
-        black: { body: '#474542', edge: '#141312', mark: '#bdb9b1' },
-      },
-    },
+    pieces: { style: 'staunton' },
     cells: { light: '#eef3f5', dark: '#d6e1e6', palaceLight: '#f3ead9', palaceDark: '#e4d6bd', palaceLine: '#b39a73' },
     notation: 'wxf',
     riverText: null,
