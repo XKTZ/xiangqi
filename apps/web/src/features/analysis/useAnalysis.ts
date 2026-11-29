@@ -5,9 +5,9 @@ import { type Engine, engineSupported, loadEngine } from '../ai/engine.ts';
 import { type PositionEval, terminalEval } from './grade.ts';
 
 /** 每个局面想多深：深度 12，慢的设备最多 1.5 秒。一局 100 手在普通电脑上大约一分钟。 */
-const GO = 'go depth 12 movetime 1500';
+export const ANALYSIS_GO = 'go depth 12 movetime 1500';
 
-/** 分析结果按棋局码缓存在本机，最多留最近 30 局。改了 GO 或评分方式就换个键，旧缓存自然作废。 */
+/** 分析结果按棋局码缓存在本机，最多留最近 30 局。改了 ANALYSIS_GO 或评分方式就换个键，旧缓存自然作废。 */
 const CACHE_KEY = 'xq.analysis.v1';
 const CACHE_LIMIT = 30;
 
@@ -18,7 +18,7 @@ const StoredEval = z.object({
 });
 const Cache = z.array(z.object({ code: z.string(), evals: z.array(StoredEval) })).catch([]);
 
-function readCache(code: string): PositionEval[] | null {
+export function readCache(code: string): PositionEval[] | null {
   try {
     const entry = Cache.parse(JSON.parse(localStorage.getItem(CACHE_KEY) ?? '[]')).find((e) => e.code === code);
     return entry ? entry.evals.map((e) => ({ score: e.s, best: e.b ? parseIccs(e.b) : null })) : null;
@@ -27,7 +27,7 @@ function readCache(code: string): PositionEval[] | null {
   }
 }
 
-function writeCache(code: string, evals: readonly PositionEval[]): void {
+export function writeCache(code: string, evals: readonly PositionEval[]): void {
   try {
     const old = Cache.parse(JSON.parse(localStorage.getItem(CACHE_KEY) ?? '[]')).filter((e) => e.code !== code);
     const entry = { code, evals: evals.map((e) => ({ s: e.score, b: e.best ? iccsOf(e.best) : null })) };
@@ -66,7 +66,7 @@ export function useAnalysis(game: GameRecord, code: string): Analysis {
   useEffect(
     () => () => {
       run.current++;
-      engineRef.current?.stop();
+      engineRef.current?.stop('analyze');
     },
     [],
   );
@@ -88,7 +88,7 @@ export function useAnalysis(game: GameRecord, code: string): Analysis {
         if (list[ply]) continue;
         let ev = terminalEval(game, ply);
         if (!ev) {
-          const result = await engine.analyze(game, ply, GO);
+          const result = await engine.analyze(game, ply, ANALYSIS_GO, () => run.current !== id);
           ev = { score: result.score ?? { cp: 0 }, best: result.best };
         }
         if (run.current !== id) return; // 被停止或页面已离开：丢掉这个（可能被打断的）结果
@@ -105,7 +105,7 @@ export function useAnalysis(game: GameRecord, code: string): Analysis {
 
   const stop = () => {
     run.current++;
-    engineRef.current?.stop();
+    engineRef.current?.stop('analyze');
     setStatus('idle');
   };
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { newGame, parseIccs, playMove } from '@xq/engine';
+import { newGame, parseIccs, playMove, undoMoves } from '@xq/engine';
 import { type PositionEval, reviewMoves, summarize, terminalEval, winChance } from '../src/features/analysis/grade.ts';
+import { nextToAnalyze, positionKeys } from '../src/features/analysis/liveKeys.ts';
 
 const mv = (iccs: string) => {
   const m = parseIccs(iccs);
@@ -48,5 +49,31 @@ describe('move grading', () => {
 
   test('positions with no legal move are terminal', () => {
     expect(terminalEval(newGame(), 0)).toBeNull();
+  });
+});
+
+describe('live analysis bookkeeping', () => {
+  test('position keys follow the moves actually on the board', () => {
+    const a = played('h2e2', 'h9g7');
+    const b = played('h2e2', 'b9c7');
+    const ka = positionKeys(a);
+    const kb = positionKeys(b);
+    expect(ka.length).toBe(3);
+    expect(ka[1]).toBe(kb[1]); // 同一个局面，不管后面怎么走
+    expect(ka[2]).not.toBe(kb[2]); // 悔棋后改走别的：是另一个局面
+    expect(positionKeys(undoMoves(a) ?? a)).toEqual(ka.slice(0, 2)); // 悔棋只是少看一个，旧结果还能取回
+  });
+
+  test('the newest positions are analysed first, then the rest from the start', () => {
+    const done = new Set<number>();
+    const order: number[] = [];
+    for (;;) {
+      const next = nextToAnalyze(6, (i) => done.has(i));
+      if (next === null) break;
+      order.push(next);
+      done.add(next);
+    }
+    expect(order).toEqual([5, 4, 3, 0, 1, 2]);
+    expect(nextToAnalyze(0, () => false)).toBeNull();
   });
 });

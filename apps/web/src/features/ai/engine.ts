@@ -25,6 +25,8 @@ const BASE = '/engine/';
 
 export type EngineError = 'unsupported' | 'failed';
 
+export type SearchKind = 'move' | 'analyze';
+
 export interface SearchResult {
   readonly best: Move | null;
   /** 行棋方视角；引擎没给分数时为 null。 */
@@ -47,7 +49,8 @@ class Engine {
   private readonly listeners = new Set<(line: string) => void>();
   /** 上一次搜索结束（收到 bestmove）时 resolve；新的搜索排在它后面，避免把旧的 bestmove 当成新的。 */
   private idle: Promise<void> = Promise.resolve();
-  private searching = false;
+  /** 正在跑的是哪一种搜索：替电脑想棋（move）还是分析局面（analyze）。 */
+  private running: SearchKind | null = null;
 
   constructor(private readonly module: EngineModule) {
     module.addMessageListener((line) => {
@@ -82,20 +85,31 @@ class Engine {
     await this.waitFor((l) => l === 'readyok', 'isready');
   }
 
-  /** 当前局面（game.head 处）的最佳着法；被 stop() 打断时也会返回引擎当时的结果。无着法时返回 null。 */
-  async bestMove(game: GameRecord, level: Level): Promise<Move | null> {
+  /**
+   * 当前局面（game.head 处）的最佳着法；被 stop('move') 打断时也会返回引擎当时的结果。无着法时返回 null。
+   * cancelled：轮到它开始时若已返回 true（比如排队期间玩家悔棋了），直接跳过，不占引擎时间。
+   */
+  async bestMove(game: GameRecord, level: Level, cancelled?: () => boolean): Promise<Move | null> {
     const go = level.depth !== undefined ? `go depth ${level.depth}` : `go movetime ${level.movetime}`;
-    return (await this.search(game, game.head, level.skill, go)).best;
+    return (await this.search(game, game.head, level.skill, go, 'move', cancelled)).best;
   }
 
   /** 满棋力分析第 ply 手之后的局面：分数（行棋方视角）与最佳着法。 */
-  analyze(game: GameRecord, ply: number, go: string): Promise<SearchResult> {
-    return this.search(game, ply, 20, go);
+  analyze(game: GameRecord, ply: number, go: string, cancelled?: () => boolean): Promise<SearchResult> {
+    return this.search(game, ply, 20, go, 'analyze', cancelled);
   }
 
-  private search(game: GameRecord, ply: number, skill: number, go: string): Promise<SearchResult> {
+  private search(
+    game: GameRecord,
+    ply: number,
+    skill: number,
+    go: string,
+    kind: SearchKind,
+    cancelled?: () => boolean,
+  ): Promise<SearchResult> {
     const run = this.idle.then(async () => {
-      this.searching = true;
+      if (cancelled?.()) return { best: null, score: null };
+      this.running = kind;
       this.send(`setoption name Skill Level value ${skill}`);
       const moves = game.moves.slice(0, ply).map(uciOf);
       // 带上完整着法历史，引擎才能判断重复局面与长将
@@ -109,7 +123,7 @@ class Engine {
       this.listeners.add(onInfo);
       const line = await this.waitFor((l) => l.startsWith('bestmove'), go);
       this.listeners.delete(onInfo);
-      this.searching = false;
+      this.running = null;
       return { best: parseUci(line.split(/\s+/)[1] ?? ''), score };
     });
     this.idle = run.then(
@@ -119,8 +133,12 @@ class Engine {
     return run;
   }
 
-  stop(): void {
-    if (this.searching) this.send('stop');
+  /**
+   * 让正在跑的搜索尽快收尾。只打断指定的那一种：人机对弈里"悔棋时让电脑别想了"不能把教练模式正在做的分析也打断，
+   * 否则那次分析只会留下一个很浅的结果。
+   */
+  stop(kind: SearchKind): void {
+    if (this.running === kind) this.send('stop');
   }
 }
 

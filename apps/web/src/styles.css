@@ -312,6 +312,42 @@ textarea {
 details summary {
   cursor: pointer;
 }
+/* 标题行右侧的小开关（教练模式） */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.switch input {
+  appearance: none;
+  width: 30px;
+  height: 18px;
+  margin: 0;
+  border-radius: 9px;
+  background: var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--raise);
+  transition: transform 0.15s;
+}
+.switch input:checked {
+  background: var(--accent);
+}
+.switch input:checked::after {
+  transform: translateX(12px);
+}
 /* 面板里默认折叠的一栏 */
 .fold summary {
   display: flex;
@@ -1387,10 +1423,10 @@ details summary {
   }
   /*
    * 左列放不下时（比如展开了"显示"），只让展开的折叠栏在自己那一格里滚动，其余栏和右列的着法都不动。
-   * 原理：折叠栏是滚动容器，它那一行的最小高度就是 0，可以被压到"剩下多少算多少"；普通栏的行高仍是内容高度。
+   * 原理：展开的折叠栏是滚动容器，它那一行的最小高度就是 0，可以被压到"剩下多少算多少"；普通栏和收起的折叠栏仍是内容高度。
    * 只有普通栏自己就超过一屏时（很少见），才轮到整个面板滚动。
    */
-  .panel > section.fold {
+  .panel > section.fold:has(details[open]) {
     min-height: 0;
     overflow-y: auto;
   }

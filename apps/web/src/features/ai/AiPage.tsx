@@ -12,11 +12,13 @@ import {
   type Side,
   undoMoves,
 } from '@xq/engine';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { useT } from '../../i18n/index.ts';
 import { navigate } from '../../lib/router.ts';
 import { toast } from '../../stores/toast.ts';
+import { reviewMoves } from '../analysis/grade.ts';
+import { useLiveAnalysis } from '../analysis/useLiveAnalysis.ts';
 import { Fold } from '../game/Fold.tsx';
 import { GameArea } from '../game/GameArea.tsx';
 import { capturedBy, copyText } from '../game/helpers.ts';
@@ -27,6 +29,7 @@ import { ResultOverlay } from '../game/ResultOverlay.tsx';
 import { usePlayback } from '../game/usePlayback.ts';
 import { useSavedGame } from '../game/useSavedGame.ts';
 import { DisplaySettings } from '../settings/DisplaySettings.tsx';
+import { CoachPanel } from './CoachPanel.tsx';
 import { type Engine, type EngineError, engineSupported, loadEngine } from './engine.ts';
 import { DEFAULT_LEVEL, LEVEL_IDS, LEVELS, type LevelId, MIN_THINK_MS } from './levels.ts';
 import { useHint } from './useHint.ts';
@@ -36,6 +39,8 @@ const SETTINGS_KEY = 'xq.ai.settings';
 const Settings = z.object({
   human: z.enum(['red', 'black']).catch('red'),
   level: z.literal([...LEVEL_IDS]).catch(DEFAULT_LEVEL),
+  /** 教练模式：边下边分析，每步给评价。 */
+  coach: z.boolean().catch(false),
 });
 type Settings = z.infer<typeof Settings>;
 
@@ -64,7 +69,7 @@ export function AiPage() {
   const playback = usePlayback(game);
   const outcome = outcomeOf(game);
   const turn = currentPosition(game).turn;
-  const { human, level } = settings;
+  const { human, level, coach } = settings;
   const ai = opponent(human);
   const aiToMove = !outcome && turn === ai;
   const thinking = aiToMove && engine.status === 'ready';
@@ -95,7 +100,7 @@ export function AiPage() {
     let cancelled = false;
     const started = Date.now();
     engine.engine
-      .bestMove(game, LEVELS[level])
+      .bestMove(game, LEVELS[level], () => cancelled)
       .then(async (move) => {
         await sleep(MIN_THINK_MS - (Date.now() - started));
         if (cancelled) return;
@@ -107,15 +112,32 @@ export function AiPage() {
       .catch(() => !cancelled && setEngine({ status: 'error', error: 'failed' }));
     return () => {
       cancelled = true;
-      engine.engine.stop();
+      engine.engine.stop('move');
     };
   }, [engine, aiToMove, game, level, setGame]);
+
+  // 教练模式的分析要放在"电脑想棋"之后声明：两个 effect 同时触发时，电脑的搜索先进引擎队列，落子不被分析拖慢
+  const live = useLiveAnalysis(game, coach && engine.status === 'ready');
+  const reviews = useMemo(() => (coach ? reviewMoves(game, live.evals) : []), [coach, game, live.evals]);
 
   const update = (next: GameRecord | null) => next && setGame(next);
   // 悔棋：退回到上一次轮到自己的局面（通常是两手）；电脑思考中时只退自己那一手
   const undoPlies = turn === human ? 2 : 1;
   const redoPlies = turn === human ? Math.min(2, game.moves.length - game.head) : 1;
   const levelName = t(`ai.level.${level}`);
+  // 教练评价哪一手：回放时是正在看的那一步；平时是玩家最近走的那一步（电脑已应则是倒数第二手）
+  const lastMine = turn === human ? game.head - 1 : game.head;
+  const focus = Math.max(0, playback.replaying ? playback.shown : lastMine);
+  const focusReview = coach && focus > 0 ? reviews[focus - 1] : undefined;
+  const slip = focusReview?.grade === 'inaccuracy' || focusReview?.grade === 'mistake' || focusReview?.grade === 'blunder';
+  const canRetry =
+    !playback.replaying && !outcome && lastMine > 0 && (focusReview?.grade === 'mistake' || focusReview?.grade === 'blunder');
+  // 去复盘前把已经算好的分析交给复盘页，打开就有结果
+  const toReview = () => {
+    const code = encodeGame(game);
+    if (coach) live.save(code);
+    navigate(`/review#${code}`);
+  };
 
   const bar = (side: Side) => (
     <PlayerBar
@@ -147,13 +169,16 @@ export function AiPage() {
           overlay={
             outcome && (
               <ResultOverlay outcome={outcome}>
-                <button type="button" className="btn sm" onClick={() => navigate(`/review#${encodeGame(game)}`)}>
+                <button type="button" className="btn sm" onClick={toReview}>
                   {t('analysis.start')}
                 </button>
               </ResultOverlay>
             )
           }
-          hint={hint.move}
+          hint={playback.replaying ? null : hint.move}
+          // 只在明显走坏了的时候画"应走"箭头，免得每步都有箭头晃眼
+          instead={slip ? (focusReview?.best ?? null) : null}
+          hintOnReplay={coach}
         />
         {bar(flipped ? 'black' : 'red')}
       </section>
@@ -162,6 +187,10 @@ export function AiPage() {
         <section>
           <div className="row">
             <h2>{t('ai.title')}</h2>
+            <label className="switch push" title={t('coach.tip')}>
+              <span className="hint">{t('coach.title')}</span>
+              <input type="checkbox" checked={coach} onChange={(e) => setSettings({ ...settings, coach: e.target.checked })} />
+            </label>
           </div>
           {engine.status === 'loading' && <p className="hint">{t('ai.loading')}</p>}
           {engine.status === 'error' && <p className="err">{t(`ai.${engine.error}`)}</p>}
@@ -172,9 +201,7 @@ export function AiPage() {
                 {t(side === 'red' ? 'side.red' : 'side.black')}
               </button>
             ))}
-          </div>
-          <div className="row">
-            <label htmlFor="ai-level" className="hint">
+            <label htmlFor="ai-level" className="hint push">
               {t('ai.levelLabel')}
             </label>
             <select
@@ -193,9 +220,20 @@ export function AiPage() {
             </select>
           </div>
         </section>
+        {coach && (
+          <CoachPanel
+            game={game}
+            evals={live.evals}
+            reviews={reviews}
+            shown={playback.shown}
+            focus={focus}
+            onGo={playback.go}
+            onRetry={canRetry ? () => update(undoMoves(game, undoPlies)) : null}
+          />
+        )}
         <section>
           <h3>{t('moves.title')}</h3>
-          <MoveList game={game} playback={playback} />
+          <MoveList game={game} playback={playback} {...(coach ? { grades: reviews.map((r) => r?.grade) } : {})} />
         </section>
         <section>
           <h3>{t('actions.title')}</h3>
@@ -229,7 +267,7 @@ export function AiPage() {
             >
               {t('actions.copyGame')}
             </button>
-            <button type="button" className="btn sm" onClick={() => navigate(`/review#${encodeGame(game)}`)}>
+            <button type="button" className="btn sm" onClick={toReview}>
               {t('archive.review')}
             </button>
           </div>

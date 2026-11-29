@@ -3,8 +3,8 @@ import { type Translate, useT } from '../../i18n/index.ts';
 import { sideName, useDisplay } from '../game/helpers.ts';
 import { Badge } from './Badge.tsx';
 import { type MoveReview, type PositionEval, summarize } from './grade.ts';
-import { moveLabel } from './labels.ts';
 import type { Analysis } from './useAnalysis.ts';
+import { VerdictHead } from './VerdictHead.tsx';
 import { WinChart } from './WinChart.tsx';
 
 function evalText(t: Translate, ev: PositionEval, turn: Side): string {
@@ -85,20 +85,7 @@ export function AnalysisPanel({ game, analysis, reviews, shown, onGo }: Analysis
           <WinChart game={game} evals={analysis.evals} reviews={reviews} shown={shown} onGo={onGo} />
 
           <div className="verdict">
-            <div className="v-head">
-              {review ? <Badge grade={review.grade} /> : <span className="badge empty" aria-hidden="true" />}
-              <span className="v-move">
-                {move ? (
-                  <>
-                    <span className="mono">{moveLabel(game, shown)}</span> {notated(shown, move)}
-                  </>
-                ) : (
-                  t('analysis.startPos')
-                )}
-              </span>
-              {review && <span className={`v-grade g-${review.grade}`}>{t(`analysis.grade.${review.grade}`)}</span>}
-              {review && review.loss >= 1 && <span className="v-loss">−{Math.round(review.loss)}%</span>}
-            </div>
+            <VerdictHead game={game} ply={shown} review={review} />
             {/* 两个箭头的说明并排一行；前面的小图例就是棋盘上对应箭头的样子 */}
             <div className="v-arrows">
               <span className="v-line" title={t('analysis.insteadTip')}>

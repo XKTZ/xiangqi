@@ -191,6 +191,12 @@ export const en: Record<MessageKey, string> = {
   'ai.level.6': 'Advanced',
   'ai.level.7': 'Expert',
   'ai.level.8': 'Master',
+  'coach.title': 'Coach',
+  'coach.tip':
+    'Analyse as you play: after each move, see how good it was and what the engine would have played. It never gives away your next move.',
+  'coach.empty': 'Make a move and it will be graded here',
+  'coach.pending': 'Analysing…',
+  'coach.retry': 'Take back',
   'hint.button': 'Hint',
   'hint.thinking': 'Thinking…',
   'ai.credit': 'Engine:',
