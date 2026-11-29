@@ -37,6 +37,8 @@ export interface Theme {
   readonly red: string;
   readonly black: string;
   readonly selected: string;
+  /** 复盘分析里"这一步引擎会怎么走"的箭头颜色，必须和 selected（自己画的箭头、提示）分得开。 */
+  readonly suggest: string;
   readonly target: string;
   readonly lastMove: string;
   readonly check: string;
@@ -62,6 +64,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     red: '#b3261e',
     black: '#1f1f1f',
     selected: '#1d6b52',
+    suggest: '#2563eb',
     target: 'rgba(29,107,82,.75)',
     lastMove: 'rgba(29,107,82,.28)',
     check: '#d0261c',
@@ -84,6 +87,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     red: '#b8322a',
     black: '#151515',
     selected: '#e8c36a',
+    suggest: '#4cc38a',
     target: 'rgba(232,195,106,.85)',
     lastMove: 'rgba(232,195,106,.25)',
     check: '#ff5a4a',
@@ -106,6 +110,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     red: '#c0362c',
     black: '#22313a',
     selected: '#2563eb',
+    suggest: '#16a34a',
     target: 'rgba(37,99,235,.7)',
     lastMove: 'rgba(37,99,235,.22)',
     check: '#e11d48',
@@ -128,6 +133,7 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
     red: '#d2412f',
     black: '#2b3a43',
     selected: '#2563eb',
+    suggest: '#16a34a',
     target: 'rgba(37,99,235,.7)',
     lastMove: 'rgba(250,204,21,.38)',
     check: '#e11d48',

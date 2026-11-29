@@ -14,6 +14,31 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      兜底：页面脚本没能跑起来（旧浏览器解析不了、文件被拦、加载出错）时，不要只剩一片空白（深色模式下就是黑屏），
+      把原因和浏览器版本写出来，方便截图排查。只用 ES2015 语法，旧浏览器也能执行（打包后的代码可能需要更新的浏览器）。
+    -->
+    <script>
+      (() => {
+        var errors = [];
+        function show(reason) {
+          var root = document.getElementById('root');
+          if (!root || root.childNodes.length > 0) return;
+          root.innerHTML =
+            '<div class="crash"><h2>页面没能加载 · The page failed to load</h2>' +
+            '<p>请把这一屏截图发给管理员，或换用新版 Chrome / Edge 再试。</p><pre></pre></div>';
+          root.querySelector('pre').textContent = `${reason}\n\n${errors.join('\n')}\n\n${navigator.userAgent}`;
+        }
+        window.addEventListener('error', (e) => {
+          errors.push(e.message || (e.target && (e.target.src || e.target.href)) || 'error');
+        }, true);
+        window.addEventListener('load', () => {
+          setTimeout(() => {
+            if (!window.__xqBooted) show('脚本没有运行 · script did not start');
+          }, 3000);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

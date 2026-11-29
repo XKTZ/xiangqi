@@ -29,14 +29,10 @@ export function PlayerBar({ side, name, online, isMe, toMove, captured, action, 
               {name} {isMe && <span className="tag">{t('seat.you')}</span>}
             </span>
             <span className="meta">
-              {sideName(t, side)}
-              {online !== null && (
-                <>
-                  {' · '}
-                  <span className={online ? 'online' : 'offline'}>● {t(online ? 'seat.online' : 'seat.offline')}</span>
-                </>
-              )}
-              {toMove && ` · ${t('seat.toMove')}`}
+              {/* 同屏 / 复盘里名字本身就是"红方 / 黑方"，不重复 */}
+              {name !== sideName(t, side) && <span>{sideName(t, side)}</span>}
+              {online !== null && <span className={online ? 'online' : 'offline'}>● {t(online ? 'seat.online' : 'seat.offline')}</span>}
+              {toMove && <span>{t('seat.toMove')}</span>}
             </span>
             <CapturedPieces captured={captured} />
           </>

@@ -3,6 +3,7 @@ import { setPref, usePrefs } from '../../stores/prefs.ts';
 import { PieceToken } from '../../themes/PieceToken.tsx';
 import { type IconKind, StauntonPiece } from '../../themes/StauntonPieces.tsx';
 import { PIECE_KINDS, THEME_IDS, THEMES, type ThemeId } from '../../themes/themes.ts';
+import { Fold } from '../game/Fold.tsx';
 
 function ThemePreview({ id }: { id: ThemeId }) {
   const th = THEMES[id];
@@ -44,16 +45,12 @@ function LegendIcon({ kind }: { kind: IconKind }) {
   );
 }
 
-/** 主题、记谱、翻转：全部是本地偏好。 */
+/** 主题、记谱、翻转：全部是本地偏好。默认折叠。 */
 export function DisplaySettings({ flipped, onFlip }: { flipped: boolean; onFlip: (flipped: boolean) => void }) {
   const t = useT();
   const prefs = usePrefs();
   return (
-    <section>
-      <div className="row">
-        <h3>{t('settings.title')}</h3>
-        <span className="hint push">{t('settings.onlyYou')}</span>
-      </div>
+    <Fold title={t('settings.title')} hint={t('settings.onlyYou')}>
       <div className="themes">
         {THEME_IDS.map((id) => (
           <button key={id} type="button" className="theme-opt" aria-pressed={prefs.theme === id} onClick={() => setPref('theme', id)}>
@@ -113,6 +110,6 @@ export function DisplaySettings({ flipped, onFlip }: { flipped: boolean; onFlip:
           </a>
         </p>
       )}
-    </section>
+    </Fold>
   );
 }

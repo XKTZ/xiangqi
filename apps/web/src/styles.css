@@ -14,9 +14,18 @@
   --warn: #8a5300;
   --warn-soft: #f6e7cf;
   --ok: #2c6b5a;
+  /* 着法等级（复盘分析）：标记点 / 徽章底色；--g-inaccuracy-ink 是浅底上的文字色 */
+  --g-best: #2c8a5f;
+  --g-good: #8b9691;
+  /* 缓着 / 错着 / 败着三色用 dataviz 的校验脚本验过（色盲可分、正常视力可分）；黄色对比度低，只做填充，文字用 -ink */
+  --g-inaccuracy: #d6ac00;
+  --g-inaccuracy-ink: #8a5300;
+  --g-mistake: #e8590c;
+  --g-blunder: #b71c1c;
   --shadow: 0 1px 2px rgba(20, 30, 25, 0.06), 0 10px 28px rgba(20, 30, 25, 0.08);
   --f-display: "Noto Serif SC", "Songti SC", "STSong", serif;
-  --f-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Segoe UI", sans-serif;
+  /* 拉丁字体在前：中文字体里的 ’ “ ” 是全角字形，英文里会多出一大块空白；汉字没有拉丁字形，照样落到后面的中文字体 */
+  --f-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
@@ -36,6 +45,12 @@
     --warn: #f0b766;
     --warn-soft: #3a2c17;
     --ok: #6dbfa5;
+    --g-best: #2f9a68;
+    --g-good: #6f7c76;
+    --g-inaccuracy: #b39000;
+    --g-inaccuracy-ink: #e0b93f;
+    --g-mistake: #c24a00;
+    --g-blunder: #e2438a;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
@@ -43,6 +58,10 @@
 
 * {
   box-sizing: border-box;
+}
+/* 一直给竖向滚动条留位置：Windows 的滚动条占宽度，内容一变高就出现 / 消失，会让棋盘跟着变大变小 */
+html {
+  scrollbar-gutter: stable;
 }
 html,
 body {
@@ -293,6 +312,32 @@ textarea {
 details summary {
   cursor: pointer;
 }
+/* 面板里默认折叠的一栏 */
+.fold summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+.fold summary h3 {
+  margin-right: auto;
+}
+.fold summary::after {
+  content: "▸";
+  color: var(--faint);
+}
+.fold details[open] summary::after {
+  content: "▾";
+}
+.fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
 
 /* ---------- room ---------- */
 .room {
@@ -357,6 +402,10 @@ details summary {
 .pbar .meta {
   color: var(--muted);
   font-size: 12px;
+}
+.pbar .meta > span + span::before {
+  content: " · ";
+  color: var(--muted);
 }
 .pbar .grow {
   margin-right: auto;
@@ -472,62 +521,76 @@ details summary {
     animation: none;
   }
 }
-.banner {
-  position: absolute;
-  left: 50%;
-  top: 10px;
-  transform: translateX(-50%);
-  background: rgba(20, 26, 24, 0.86);
-  color: #f1f4f2;
-  font-size: 12px;
-  padding: 6px 10px 6px 12px;
-  border-radius: 99px;
+/* 棋盘下方常驻的状态条：高度固定，棋盘大小不随对局状态变化 */
+.statusbar {
   display: flex;
+  align-items: center;
   gap: 10px;
-  align-items: center;
+  height: 40px;
+  flex: none;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
   white-space: nowrap;
+  overflow: hidden;
 }
-.banner button {
-  border: 0;
-  background: #f1f4f2;
-  color: #16201c;
-  border-radius: 99px;
-  padding: 2px 9px;
-  font-size: 12px;
+.statusbar.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
-.result {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(10, 14, 12, 0.35);
-  pointer-events: none;
+.statusbar .st-turn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
 }
-.result .card {
-  pointer-events: auto;
-  background: var(--raise);
-  color: var(--ink);
-  border-radius: 14px;
-  padding: 22px 28px;
-  text-align: center;
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: center;
-}
-.result .big {
+.statusbar .big {
   font-family: var(--f-display);
   font-weight: 900;
-  font-size: 30px;
-  letter-spacing: 0.1em;
+  font-size: 18px;
+  letter-spacing: 0.08em;
 }
-.result .sub {
+.statusbar .sub {
   color: var(--muted);
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.result .row {
-  margin-top: 8px;
+.statusbar .st-check {
+  color: var(--red);
+  font-weight: 700;
+}
+.statusbar .st-actions,
+.statusbar .st-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* 回放旧局面时，右侧让给回放位置和"回到最新" */
+.statusbar.replaying .st-actions,
+.statusbar.over.replaying .sub {
+  display: none;
+}
+
+.crash {
+  max-width: 640px;
+  margin: 40px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.crash pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12px;
 }
 
 .toast {
@@ -543,6 +606,14 @@ details summary {
   box-shadow: var(--shadow);
   z-index: 20;
   max-width: calc(100vw - 32px);
+}
+
+/* 面板里所有会滚动的地方（面板本身、着法列表、展开的折叠栏）用同一种细滚动条 */
+.panel,
+.panel > section,
+.moves {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
 /* ---------- panel ---------- */
@@ -648,64 +719,317 @@ details summary {
   font-weight: 700;
 }
 .moves .g-best .gm {
-  color: var(--ok);
+  color: var(--g-best);
 }
 .moves .g-inaccuracy button {
-  color: var(--warn);
+  color: var(--g-inaccuracy-ink);
 }
 .moves .g-mistake button {
-  color: #d9640b;
+  color: var(--g-mistake);
 }
 .moves .g-blunder button {
-  color: var(--red);
+  color: var(--g-blunder);
 }
-.analysis .bar {
-  height: 10px;
-  border-radius: 5px;
-  background: #26302c;
+
+/* ---------- 复盘分析 ---------- */
+.analysis .progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
   overflow: hidden;
 }
-.analysis .bar > span {
+.analysis .progress > span {
   display: block;
   height: 100%;
-  background: #b3261e;
-  transition: width 0.25s;
+  background: var(--accent);
+  transition: width 0.2s;
 }
-.analysis table {
+/* 胜率曲线：中线以上红方占优，以下黑方占优 */
+.winchart {
+  position: relative;
+  display: block;
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raise);
+  overflow: visible;
+  cursor: crosshair;
 }
-.analysis th,
-.analysis td {
-  padding: 3px 4px;
-  text-align: right;
+.winchart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
 }
-.analysis th:first-child,
-.analysis td:first-child {
+.wc-red {
+  fill: #b3261e;
+  opacity: 0.16;
+}
+.wc-black {
+  fill: var(--ink);
+  opacity: 0.12;
+}
+.wc-mid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.wc-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.wc-axis {
+  position: absolute;
+  left: 6px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--faint);
+  pointer-events: none;
+}
+.wc-axis.top {
+  top: 5px;
+}
+.wc-axis.bottom {
+  bottom: 5px;
+}
+.wc-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.wc-cursor.hover {
+  width: 1px;
+  background: var(--faint);
+}
+.wc-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--raise);
+  pointer-events: none;
+}
+.wc-dot.g-inaccuracy {
+  background: var(--g-inaccuracy);
+}
+.wc-dot.g-mistake {
+  background: var(--g-mistake);
+}
+.wc-dot.g-blunder {
+  background: var(--g-blunder);
+}
+.wc-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
   text-align: left;
-  color: var(--muted);
-  font-weight: normal;
+  pointer-events: none;
+  z-index: 2;
 }
-.analysis .g-best {
-  color: var(--ok);
+.wc-tip.left {
+  transform: translateX(-85%);
 }
-.analysis .g-inaccuracy {
-  color: var(--warn);
+.wc-tip .g-best,
+.wc-tip .g-good {
+  opacity: 0.8;
 }
-.analysis .g-mistake {
-  color: #d9640b;
-}
-.analysis .g-blunder {
-  color: var(--red);
-}
-.analysis .verdict {
+/* 当前这一手：两行，高度固定，翻着法时面板不跳 */
+.verdict {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--bg);
+}
+.v-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+}
+.v-move {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v-move .mono {
+  font-family: var(--f-mono);
+  color: var(--muted);
+  font-weight: 500;
+}
+.v-grade {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.v-loss {
+  margin-left: auto;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.v-arrows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.v-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  min-width: 0;
+  font-size: 13px;
+}
+.v-line .swatch {
+  flex: none;
+}
+/* 太长就省略，保证只占一行 */
+.v-line > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: #fff;
+}
+.badge.empty {
+  background: var(--line);
+}
+.badge.g-best {
+  background: var(--g-best);
+}
+.badge.g-good {
+  background: var(--g-good);
+}
+.badge.g-inaccuracy {
+  background: var(--g-inaccuracy);
+  color: #1b1405;
+}
+.badge.g-mistake {
+  background: var(--g-mistake);
+}
+.badge.g-blunder {
+  background: var(--g-blunder);
+}
+.v-grade.g-best {
+  color: var(--g-best);
+}
+.v-grade.g-good {
+  color: var(--muted);
+}
+.v-grade.g-inaccuracy {
+  color: var(--g-inaccuracy-ink);
+}
+.v-grade.g-mistake {
+  color: var(--g-mistake);
+}
+.v-grade.g-blunder {
+  color: var(--g-blunder);
+}
+/* 双方准确率卡片（面板里） */
+.scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.score {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raise);
+}
+.score .who {
+  font-size: 12px;
+  color: var(--muted);
+}
+.score .acc {
+  font-family: var(--f-mono);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.score .counts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  margin-top: 6px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+}
+.score .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.score .count .badge {
+  width: 17px;
+  height: 17px;
+  font-size: 9px;
+}
+/* 玩家栏右侧的整局小结（准确率 + 各等级手数）：只在一屏布局的单列模式下显示，那时面板里放不下卡片 */
+.acc-chip {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-family: var(--f-mono);
+}
+.acc-chip .acc {
+  font-size: 15px;
+  font-weight: 700;
+}
+.acc-chip .counts {
+  display: inline-flex;
+  gap: 7px;
+  font-size: 12px;
+}
+.acc-chip .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.acc-chip .badge {
+  width: 17px;
+  height: 17px;
+  font-size: 9px;
 }
 .moves .cn {
   font-family: var(--f-display);
@@ -954,6 +1278,132 @@ details summary {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--raise);
+}
+
+/*
+ * 桌面端"一屏"布局：整页不滚动。
+ * 棋盘按窗口高度缩放（.room 是尺寸容器，100cqh = 顶栏以下的可用高度）；面板与之等高，着法列表吃掉剩余高度并自己滚动。
+ * --chrome = 棋盘以外占的高度：两条玩家栏 + 状态条 + 间距，都是固定高度，所以棋盘大小只取决于窗口，不随页面或对局状态变化。
+ * 窗口太矮（< 540px）或窄屏时退回普通的滚动布局。
+ */
+@media (min-width: 881px) and (min-height: 540px) {
+  body:has(.room) {
+    padding-bottom: 12px;
+  }
+  #root:has(.room) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 12px - env(safe-area-inset-top, 0px));
+  }
+  #root:has(.room) > main {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    /* 大屏幕上棋盘可以超出 1120px 的内容宽度；棋盘 + 面板这一组始终居中 */
+    max-width: none;
+  }
+  #root:has(.room) > .top {
+    width: 100%;
+    flex: none;
+  }
+  /* 棋盘和面板作为一组居中，中间只隔一条固定的间距；棋盘不设 620px 上限，能多大就多大 */
+  .room {
+    --panel-w: 340px;
+    height: 100%;
+    container-type: size;
+    grid-template-columns: auto var(--panel-w);
+    justify-content: center;
+  }
+  .stage {
+    --chrome: 152px;
+    gap: 8px;
+    max-width: none;
+    width: min(calc(100cqw - var(--panel-w) - 28px), calc((100cqh - var(--chrome)) * 560 / 620));
+  }
+  .pbar {
+    height: 44px;
+    min-height: 0;
+    padding-block: 0;
+    overflow: hidden;
+  }
+  .pbar .grow {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .pbar .captured {
+    flex-wrap: nowrap;
+    margin-top: 0;
+  }
+  .pbar .captured-piece {
+    width: 22px;
+    height: 22px;
+  }
+  .panel {
+    height: 100cqh;
+    overflow-y: auto;
+  }
+  .panel > section {
+    flex: none;
+    padding: 10px 14px;
+  }
+  .panel > section:has(> .moves) {
+    flex: 1 1 0;
+    min-height: 130px;
+  }
+  .panel .moves {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+@media (min-width: 881px) and (max-width: 1179px) and (min-height: 540px) {
+  .acc-chip {
+    display: inline-flex;
+  }
+  .analysis .scores {
+    display: none;
+  }
+}
+
+/*
+ * 一屏布局下窗口够宽时，面板分成两列：左列是信息与操作（分析 / 对局 / 设置），右列整列都是着法列表。
+ * 不改 DOM：面板是 12 行的网格，着法那一栏放在第 2 列并跨所有行；最后一行是 1fr，把着法列表撑到面板底。
+ */
+@media (min-width: 1180px) and (min-height: 540px) {
+  .room {
+    --panel-w: 640px;
+  }
+  .panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(11, auto) minmax(0, 1fr);
+  }
+  .panel > section {
+    grid-column: 1;
+  }
+  /*
+   * 左列放不下时（比如展开了"显示"），只让展开的折叠栏在自己那一格里滚动，其余栏和右列的着法都不动。
+   * 原理：折叠栏是滚动容器，它那一行的最小高度就是 0，可以被压到"剩下多少算多少"；普通栏的行高仍是内容高度。
+   * 只有普通栏自己就超过一屏时（很少见），才轮到整个面板滚动。
+   */
+  .panel > section.fold {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .panel > section:has(> .moves) {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-height: 0;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .winchart {
+    height: 84px;
+  }
 }
 
 @media (max-width: 880px) {

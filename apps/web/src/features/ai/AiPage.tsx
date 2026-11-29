@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { useT } from '../../i18n/index.ts';
 import { navigate } from '../../lib/router.ts';
 import { toast } from '../../stores/toast.ts';
+import { Fold } from '../game/Fold.tsx';
 import { GameArea } from '../game/GameArea.tsx';
 import { capturedBy, copyText } from '../game/helpers.ts';
 import { MoveList } from '../game/MoveList.tsx';
@@ -191,7 +192,6 @@ export function AiPage() {
               ))}
             </select>
           </div>
-          <p className="hint">{t('ai.hint')}</p>
         </section>
         <section>
           <h3>{t('moves.title')}</h3>
@@ -236,13 +236,16 @@ export function AiPage() {
           <PasteGame onLoad={setGame} />
         </section>
         <DisplaySettings flipped={flipped} onFlip={setFlipped} />
-        <p className="hint pad">
-          {t('ai.credit')}{' '}
-          <a href="https://github.com/fairy-stockfish/Fairy-Stockfish" target="_blank" rel="noreferrer">
-            Fairy-Stockfish
-          </a>{' '}
-          (GPL-3.0)
-        </p>
+        <Fold title={t('ai.about')}>
+          <p className="hint">{t('ai.hint')}</p>
+          <p className="hint">
+            {t('ai.credit')}{' '}
+            <a href="https://github.com/fairy-stockfish/Fairy-Stockfish" target="_blank" rel="noreferrer">
+              Fairy-Stockfish
+            </a>{' '}
+            (GPL-3.0)
+          </p>
+        </Fold>
       </aside>
     </div>
   );

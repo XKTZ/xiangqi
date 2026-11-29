@@ -1,9 +1,11 @@
 import { type GameRecord, notate, opponent, positionAt, type Side } from '@xq/engine';
 import { type Translate, useT } from '../../i18n/index.ts';
 import { sideName, useDisplay } from '../game/helpers.ts';
-import { GRADE_MARK } from '../game/MoveList.tsx';
-import { type MoveReview, type PositionEval, redWinChance, summarize } from './grade.ts';
+import { Badge } from './Badge.tsx';
+import { type MoveReview, type PositionEval, summarize } from './grade.ts';
+import { moveLabel } from './labels.ts';
 import type { Analysis } from './useAnalysis.ts';
+import { WinChart } from './WinChart.tsx';
 
 function evalText(t: Translate, ev: PositionEval, turn: Side): string {
   if ('mate' in ev.score) {
@@ -16,6 +18,14 @@ function evalText(t: Translate, ev: PositionEval, turn: Side): string {
   return t('analysis.adv', { side: sideName(t, red > 0 ? 'red' : 'black'), n: (Math.abs(red) / 100).toFixed(1) });
 }
 
+/** 图例：与棋盘上的箭头同色同样式的一小段。 */
+const ArrowSwatch = ({ color, dashed }: { color: string; dashed: boolean }) => (
+  <svg className="swatch" width="22" height="10" viewBox="4 0 22 10" aria-hidden="true">
+    <line x1="1" y1="5" x2="18" y2="5" stroke={color} strokeWidth="3" strokeLinecap="round" strokeDasharray={dashed ? '4 4' : undefined} />
+    <path d="M17 1L25 5L17 9z" fill={color} />
+  </svg>
+);
+
 interface AnalysisPanelProps {
   readonly game: GameRecord;
   readonly analysis: Analysis;
@@ -25,98 +35,122 @@ interface AnalysisPanelProps {
   readonly onGo: (ply: number) => void;
 }
 
-/** 复盘页的"分析"一栏：开始 / 进度、双方准确率与各等级手数、当前这一手的评价与局面优劣。 */
+/**
+ * 复盘页的分析栏，紧凑排布，和着法列表一起放进一屏：标题行（含当前优劣）、胜率曲线、当前这一手的评价（两行）、双方准确率卡片。
+ * 各块高度固定，翻着法时面板不会跳。
+ */
 export function AnalysisPanel({ game, analysis, reviews, shown, onGo }: AnalysisPanelProps) {
   const t = useT();
-  const { notation } = useDisplay();
+  const { notation, theme } = useDisplay();
   const { status, done, total } = analysis;
-  const sides = ['red', 'black'] as const;
-  const summaries = { red: summarize(reviews, 'red'), black: summarize(reviews, 'black') };
-  const anyReview = reviews.some(Boolean);
+  const started = done > 0;
   const review = shown > 0 ? reviews[shown - 1] : undefined;
   const ev = analysis.evals[shown];
   const turn = positionAt(game, shown).turn;
   const move = game.moves[shown - 1];
+  const notated = (ply: number, m: NonNullable<typeof move>) => notate(positionAt(game, ply - 1), m, notation);
 
   return (
     <section className="analysis">
-      <h3>{t('analysis.title')}</h3>
-      {status === 'idle' && done === 0 && <p className="hint">{t('analysis.intro')}</p>}
+      {/* 标题行右侧：分析中显示进度，分析完显示当前局面的优劣 */}
+      <div className="row">
+        <h2>{t('review.title')}</h2>
+        {status === 'running' ? (
+          <>
+            <span className="hint push">{t('analysis.progress', { done, total })}</span>
+            <button type="button" className="btn sm" onClick={analysis.stop}>
+              {t('analysis.stop')}
+            </button>
+          </>
+        ) : (
+          started && <span className="hint push">{ev ? evalText(t, ev, turn) : t('analysis.pending')}</span>
+        )}
+      </div>
+      {status === 'running' && (
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <span style={{ width: `${(done / total) * 100}%` }} />
+        </div>
+      )}
+
+      {!started && status !== 'running' && <p className="hint">{t('analysis.intro')}</p>}
       {(status === 'idle' || status === 'failed') && game.head > 0 && (
         <button type="button" className="btn primary" onClick={analysis.start}>
-          {t(done > 0 ? 'analysis.resume' : 'analysis.start')}
+          {t(started ? 'analysis.resume' : 'analysis.start')}
         </button>
-      )}
-      {status === 'running' && (
-        <div className="row">
-          <span className="hint">{t('analysis.progress', { done, total })}</span>
-          <button type="button" className="btn sm push" onClick={analysis.stop}>
-            {t('analysis.stop')}
-          </button>
-        </div>
       )}
       {(status === 'unsupported' || status === 'failed') && <p className="err">{t(`ai.${status}`)}</p>}
 
-      {ev && (
-        <div className="verdict">
-          <div className="bar" title={evalText(t, ev, turn)}>
-            <span style={{ width: `${redWinChance(ev, turn)}%` }} />
-          </div>
-          <span className="hint">{evalText(t, ev, turn)}</span>
-          {review && move && (
-            <>
-              <span>
-                {t('analysis.move', { n: shown, move: notate(positionAt(game, shown - 1), move, notation) })}
-                {' · '}
-                <strong className={`g-${review.grade}`}>
-                  {t(`analysis.grade.${review.grade}`)} {GRADE_MARK[review.grade]}
-                </strong>
-                {review.loss >= 1 && <span className="hint"> · {t('analysis.loss', { n: Math.round(review.loss) })}</span>}
-              </span>
-              {review.grade !== 'best' && review.best && (
-                <div className="row">
-                  <span>{t('analysis.bestWas', { move: notate(positionAt(game, shown - 1), review.best, notation) })}</span>
-                  <button type="button" className="btn sm push" onClick={() => onGo(shown - 1)}>
-                    {t('analysis.showBest')}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-          {ev.best && <span className="hint">{t('analysis.arrow')}</span>}
-        </div>
-      )}
+      {started && (
+        <>
+          <WinChart game={game} evals={analysis.evals} reviews={reviews} shown={shown} onGo={onGo} />
 
-      {anyReview && (
-        <table>
-          <thead>
-            <tr>
-              <th />
-              {sides.map((side) => (
-                <th key={side}>{sideName(t, side)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>{t('analysis.accuracy')}</td>
-              {sides.map((side) => {
-                const acc = summaries[side].accuracy;
-                return <td key={side}>{acc === null ? '—' : `${acc.toFixed(1)}%`}</td>;
-              })}
-            </tr>
-            {(['best', 'inaccuracy', 'mistake', 'blunder'] as const).map((grade) => (
-              <tr key={grade}>
-                <td className={`g-${grade}`}>
-                  {t(`analysis.grade.${grade}`)} {GRADE_MARK[grade]}
-                </td>
-                {sides.map((side) => (
-                  <td key={side}>{summaries[side].counts[grade]}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <div className="verdict">
+            <div className="v-head">
+              {review ? <Badge grade={review.grade} /> : <span className="badge empty" aria-hidden="true" />}
+              <span className="v-move">
+                {move ? (
+                  <>
+                    <span className="mono">{moveLabel(game, shown)}</span> {notated(shown, move)}
+                  </>
+                ) : (
+                  t('analysis.startPos')
+                )}
+              </span>
+              {review && <span className={`v-grade g-${review.grade}`}>{t(`analysis.grade.${review.grade}`)}</span>}
+              {review && review.loss >= 1 && <span className="v-loss">−{Math.round(review.loss)}%</span>}
+            </div>
+            {/* 两个箭头的说明并排一行；前面的小图例就是棋盘上对应箭头的样子 */}
+            <div className="v-arrows">
+              <span className="v-line" title={t('analysis.insteadTip')}>
+                <ArrowSwatch color={theme.suggest} dashed={false} />
+                {!review || !move ? (
+                  <span className="hint">—</span>
+                ) : review.grade === 'best' || !review.best ? (
+                  <span className="hint">{t('analysis.wasBest')}</span>
+                ) : (
+                  <span>
+                    {t('analysis.instead')} <strong>{notated(shown, review.best)}</strong>
+                  </span>
+                )}
+              </span>
+              <span className="v-line" title={t('analysis.nextTip')}>
+                <ArrowSwatch color={theme.selected} dashed />
+                {ev?.best ? (
+                  <span>
+                    {t('analysis.next')} <strong>{notate(positionAt(game, shown), ev.best, notation)}</strong>
+                  </span>
+                ) : (
+                  <span className="hint">{ev ? t('analysis.over') : '—'}</span>
+                )}
+              </span>
+            </div>
+          </div>
+
+          {/* 双方准确率卡片。一屏布局的单列模式下面板放不下，改由玩家栏里的 AccuracyChip 显示（见 styles.css） */}
+          <div className="scores">
+            {(['red', 'black'] as const).map((side) => {
+              const sum = summarize(reviews, side);
+              return (
+                <div key={side} className="score">
+                  <span className="who">
+                    <span className={`dot-side ${side}`} />
+                    {sideName(t, side)}
+                  </span>
+                  <span className="acc">{sum.accuracy === null ? '—' : sum.accuracy.toFixed(1)}</span>
+                  <span className="hint">{t('analysis.accuracy')}</span>
+                  <span className="counts">
+                    {(['best', 'inaccuracy', 'mistake', 'blunder'] as const).map((g) => (
+                      <span key={g} className="count" title={t(`analysis.grade.${g}`)}>
+                        <Badge grade={g} />
+                        {sum.counts[g]}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </section>
   );

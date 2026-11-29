@@ -73,7 +73,9 @@ class Engine {
   }
 
   async init(): Promise<void> {
-    await this.waitFor((l) => l === 'uciok', 'uci');
+    // 线程起不来（比如 worker 被浏览器拦了）时引擎不会回应，别让页面永远停在"加载中"
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('engine did not answer')), 15_000));
+    await Promise.race([this.waitFor((l) => l === 'uciok', 'uci'), timeout]);
     this.send('setoption name UCI_Variant value xiangqi');
     this.send(`setoption name Threads value ${Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))}`);
     this.send('setoption name Hash value 32');

@@ -31,6 +31,8 @@ export interface BoardMarks {
   readonly arrows: readonly Move[];
   /** 引擎给出的提示着法。 */
   readonly hint: Move | null;
+  /** 复盘分析：刚走的这一步，引擎原本会怎么走（实线、suggest 色）。 */
+  readonly instead: Move | null;
   /** 双方控制范围：每个格子被红 / 黑各几个子控制。null = 不显示。 */
   readonly control: Readonly<Record<Side, readonly number[]>> | null;
 }
@@ -105,8 +107,10 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
 
   const arrowColor = t.selected;
 
-  /** 箭头：自己画的是实线，引擎提示是虚线。 */
-  const arrow = (m: Move, dashed: boolean) => {
+  /** 箭头：自己画的是实线；引擎提示（下一步）是虚线；复盘里「这一步本该怎么走」是 suggest 色实线。 */
+  const arrow = (m: Move, kind: 'user' | 'hint' | 'instead') => {
+    const dashed = kind === 'hint';
+    const color = kind === 'instead' ? t.suggest : arrowColor;
     const x1 = sx(m.from);
     const y1 = sy(m.from);
     const dx = sx(m.to) - x1;
@@ -115,17 +119,17 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
     const shorten = 22; // 箭头停在目标棋子边缘
     return (
       <line
-        key={`${dashed ? 'h' : 'a'}${m.from}-${m.to}`}
+        key={`${kind}${m.from}-${m.to}`}
         x1={x1}
         y1={y1}
         x2={x1 + dx * (1 - shorten / len)}
         y2={y1 + dy * (1 - shorten / len)}
-        stroke={arrowColor}
+        stroke={color}
         strokeWidth={9}
         strokeLinecap="round"
         strokeDasharray={dashed ? '12 14' : undefined}
-        opacity={dashed ? 0.85 : 0.7}
-        markerEnd={`url(#arrow-${t.id})`}
+        opacity={kind === 'user' ? 0.7 : 0.85}
+        markerEnd={`url(#arrow-${kind === 'instead' ? 'suggest-' : ''}${t.id})`}
         pointerEvents="none"
       />
     );
@@ -152,6 +156,17 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
           </linearGradient>
           <marker id={`arrow-${t.id}`} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse">
             <path d="M0 0L10 5L0 10z" fill={arrowColor} />
+          </marker>
+          <marker
+            id={`arrow-suggest-${t.id}`}
+            viewBox="0 0 10 10"
+            refX="5"
+            refY="5"
+            markerWidth="3"
+            markerHeight="3"
+            orient="auto-start-reverse"
+          >
+            <path d="M0 0L10 5L0 10z" fill={t.suggest} />
           </marker>
           <filter id="piece-shadow" x="-20%" y="-20%" width="140%" height="140%">
             <feDropShadow dx="0" dy="2" stdDeviation="1.6" floodOpacity=".35" />
@@ -255,8 +270,9 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
           </g>
         )}
 
-        {marks.arrows.map((m) => arrow(m, false))}
-        {marks.hint && arrow(marks.hint, true)}
+        {marks.arrows.map((m) => arrow(m, 'user'))}
+        {marks.instead && arrow(marks.instead, 'instead')}
+        {marks.hint && arrow(marks.hint, 'hint')}
       </svg>
     </button>
   );
