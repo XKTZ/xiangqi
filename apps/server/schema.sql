@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS games (
   black      TEXT,
   code       TEXT NOT NULL,
   result     TEXT NOT NULL,      -- red | black | draw | unfinished
-  reason     TEXT,               -- mate | stalemate | resign | draw | idle | replaced
+  reason     TEXT,               -- mate | stalemate | resign | timeout | draw | idle | replaced
   plies      INTEGER NOT NULL,
   started_at INTEGER NOT NULL,
   ended_at   INTEGER NOT NULL

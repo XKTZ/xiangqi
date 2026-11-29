@@ -1,8 +1,11 @@
-import { decodeGame, encodeGame, newGame, outcomeOf, withHead } from '@xq/engine';
+import { decodeGame, encodeGame, type GameRecord, outcomeOf, withHead } from '@xq/engine';
 import { useMemo, useState } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { navigate, useHash } from '../../lib/router.ts';
 import { toast } from '../../stores/toast.ts';
+import { AnalysisPanel } from '../analysis/AnalysisPanel.tsx';
+import { reviewMoves } from '../analysis/grade.ts';
+import { useAnalysis } from '../analysis/useAnalysis.ts';
 import { GameArea } from '../game/GameArea.tsx';
 import { capturedBy, copyText, sideName } from '../game/helpers.ts';
 import { MoveList } from '../game/MoveList.tsx';
@@ -16,10 +19,6 @@ export function ReviewPage() {
   const t = useT();
   const code = useHash();
   const decoded = useMemo(() => decodeGame(code), [code]);
-  const game = decoded.ok ? decoded.game : newGame();
-  const playback = usePlayback(game);
-  const [flipped, setFlipped] = useState(false);
-
   if (!decoded.ok) {
     return (
       <div className="login">
@@ -30,6 +29,16 @@ export function ReviewPage() {
       </div>
     );
   }
+  // 换一局（hash 变了）就整个重新挂载：回放位置、分析进度都从头来
+  return <Review key={code} code={code} game={decoded.game} />;
+}
+
+function Review({ code, game }: { code: string; game: GameRecord }) {
+  const t = useT();
+  const playback = usePlayback(game);
+  const [flipped, setFlipped] = useState(false);
+  const analysis = useAnalysis(game, code);
+  const reviews = useMemo(() => reviewMoves(game, analysis.evals), [game, analysis.evals]);
   const outcome = outcomeOf(game);
   const bar = (side: 'red' | 'black') => (
     <PlayerBar
@@ -52,6 +61,9 @@ export function ReviewPage() {
           flipped={flipped}
           blockReason={() => t('review.readOnly')}
           onMove={() => undefined}
+          // 回放到哪一手，就画出引擎在那个局面的首选
+          hint={analysis.evals[playback.shown]?.best ?? null}
+          hintOnReplay
           overlay={outcome && <ResultOverlay outcome={outcome} />}
         />
         {bar(flipped ? 'black' : 'red')}
@@ -60,9 +72,10 @@ export function ReviewPage() {
         <section>
           <h2>{t('review.title')}</h2>
         </section>
+        <AnalysisPanel game={game} analysis={analysis} reviews={reviews} shown={playback.shown} onGo={playback.go} />
         <section>
           <h3>{t('moves.title')}</h3>
-          <MoveList game={game} playback={playback} />
+          <MoveList game={game} playback={playback} grades={reviews.map((r) => r?.grade)} />
           <div className="row">
             <button
               type="button"
@@ -70,6 +83,9 @@ export function ReviewPage() {
               onClick={() => navigate(`/local#${encodeGame(withHead(game, playback.shown))}`)}
             >
               {t('review.continueLocal')}
+            </button>
+            <button type="button" className="btn sm" onClick={() => navigate(`/ai#${encodeGame(withHead(game, playback.shown))}`)}>
+              {t('review.continueAi')}
             </button>
             <button
               type="button"

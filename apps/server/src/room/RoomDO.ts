@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { newGame, outcomeOf } from '@xq/engine';
+import { newClock, newGame, outcomeOf } from '@xq/engine';
 import {
   type ArchiveItem,
   ArchiveQueue,
@@ -109,7 +109,16 @@ export class RoomDO extends DurableObject<Env> {
     // 闲置归档：未下完的局闲置太久 → 记入历史对局，房间重置
     if (idleMs > 0 && state.game.moves.length > 0 && !outcomeOf(state.game) && now - state.lastActivity >= idleMs) {
       const item = archiveOf(state, now, 'idle');
-      state = { ...state, gameId: crypto.randomUUID(), game: newGame(), seats: { red: null, black: null }, pending: null, startedAt: now };
+      const clock = state.clock ? newClock(state.clock.control) : null;
+      state = {
+        ...state,
+        gameId: crypto.randomUUID(),
+        game: newGame(),
+        seats: { red: null, black: null },
+        pending: null,
+        clock,
+        startedAt: now,
+      };
       await this.commit(state, item ? [item] : []);
       this.broadcastSnapshot();
     }
@@ -209,7 +218,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private broadcastSnapshot(exclude?: WebSocket): void {
-    if (this.state) this.broadcast({ t: 'snapshot', room: toView(this.state, this.onlineNames(exclude)) }, exclude);
+    if (this.state) this.broadcast({ t: 'snapshot', room: toView(this.state, this.onlineNames(exclude), Date.now()) }, exclude);
   }
 
   private sendError(ws: WebSocket, code: ErrorCode): void {

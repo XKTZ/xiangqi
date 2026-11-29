@@ -28,10 +28,14 @@ interface GameAreaProps {
   readonly blockReason: (side: Side) => string | null;
   readonly onMove: (move: Move) => void;
   readonly overlay?: ReactNode;
+  /** 引擎提示（虚线箭头），只在最新局面上显示。 */
+  readonly hint?: Move | null;
+  /** 回放旧局面时也显示 hint（复盘分析用：hint 是「当前显示的局面」的首选）。 */
+  readonly hintOnReplay?: boolean;
 }
 
 /** 棋盘 + 选子走子交互。联机房间、同屏对弈、复盘共用。 */
-export function GameArea({ game, playback, flipped, blockReason, onMove, overlay }: GameAreaProps) {
+export function GameArea({ game, playback, flipped, blockReason, onMove, overlay, hint = null, hintOnReplay = false }: GameAreaProps) {
   const t = useT();
   const { theme, notation } = useDisplay();
   // 选中状态绑定在"哪一局、第几手"上：局面一变（对方走子、悔棋、回放）自动失效
@@ -108,6 +112,7 @@ export function GameArea({ game, playback, flipped, blockReason, onMove, overlay
           check: checked,
           peek: live?.peek != null ? { sq: live.peek, targets: legalTargets(position.board, live.peek) } : null,
           arrows: live?.arrows ?? [],
+          hint: playback.replaying && !hintOnReplay ? null : hint,
           control: showControl ? controlCounts(position.board) : null,
         }}
         landed={lastMove?.to ?? null}

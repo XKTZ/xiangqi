@@ -2,12 +2,12 @@ import { emptyBoard, isSquare } from './board.ts';
 import { START_FEN, toFen } from './fen.ts';
 import { currentPosition, newGame, playMove } from './game.ts';
 import { legalMoves, validatePosition } from './rules.ts';
-import type { GameRecord, PieceKind, Position } from './types.ts';
+import type { Ended, GameRecord, PieceKind, Position } from './types.ts';
 
 /**
  * 棋局码：XQ1- + base64url(bytes)
  *   flags(1B)     bit0 自定义起始局面  bit1 存在 redo 尾巴
- *   result(1B)    0 无 / 1 红胜(认输) / 2 黑胜(认输) / 3 和棋
+ *   result(1B)    0 无 / 1 红胜(认输) / 2 黑胜(认输) / 3 和棋 / 4 红胜(超时) / 5 黑胜(超时)
  *   [自定义局面]   行棋方(1B) 子数(1B) 每子 2B: (side<<3 | kind, square)
  *   varint        着法总数
  *   [varint]      head（仅当有 redo 尾巴）
@@ -57,6 +57,14 @@ function sameAsStart(pos: Position): boolean {
   return toFen(pos) === START_FEN;
 }
 
+/** 结束方式字节：新增取值只往后加，旧码永远可解。 */
+function resultByte(ended: Ended | null): number {
+  if (ended === null) return 0;
+  if (ended.winner === 'draw') return 3;
+  const red = ended.winner === 'red';
+  return ended.reason === 'resign' ? (red ? 1 : 2) : red ? 4 : 5;
+}
+
 export function encodeGame(game: GameRecord): string {
   const out: number[] = [];
   const varint = (value: number): void => {
@@ -70,8 +78,7 @@ export function encodeGame(game: GameRecord): string {
   const custom = !sameAsStart(game.start);
   const tail = game.head < game.moves.length;
   out.push((custom ? 1 : 0) | (tail ? 2 : 0));
-  const ended = game.ended;
-  out.push(ended === null ? 0 : ended.winner === 'draw' ? 3 : ended.winner === 'red' ? 1 : 2);
+  out.push(resultByte(game.ended));
   if (custom) {
     const pieces: number[] = [];
     game.start.board.forEach((p, sq) => {
@@ -124,7 +131,7 @@ export function decodeGame(code: string): DecodeResult {
   const flags = read();
   const result = read();
   if (flags === null || result === null) return fail('TRUNCATED');
-  if (flags > 3 || result > 3) return fail('CORRUPT');
+  if (flags > 3 || result > 5) return fail('CORRUPT');
 
   let game = newGame();
   if (flags & 1) {
@@ -163,6 +170,7 @@ export function decodeGame(code: string): DecodeResult {
 
   game = { ...game, head };
   if (result === 3) game = { ...game, ended: { winner: 'draw', reason: 'draw' } };
-  else if (result === 1 || result === 2) game = { ...game, ended: { winner: result === 1 ? 'red' : 'black', reason: 'resign' } };
+  else if (result !== 0)
+    game = { ...game, ended: { winner: result === 1 || result === 4 ? 'red' : 'black', reason: result <= 2 ? 'resign' : 'timeout' } };
   return { ok: true, game };
 }

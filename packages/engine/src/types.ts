@@ -21,10 +21,10 @@ export interface Move {
 }
 
 /** 由行为产生、无法从局面推出的结束方式。 */
-export type Ended = { readonly winner: Side; readonly reason: 'resign' } | { readonly winner: 'draw'; readonly reason: 'draw' };
+export type Ended = { readonly winner: Side; readonly reason: 'resign' | 'timeout' } | { readonly winner: 'draw'; readonly reason: 'draw' };
 
 export type Outcome =
-  | { readonly winner: Side; readonly reason: 'mate' | 'stalemate' | 'resign' }
+  | { readonly winner: Side; readonly reason: 'mate' | 'stalemate' | 'resign' | 'timeout' }
   | { readonly winner: 'draw'; readonly reason: 'draw' };
 
 /** 一局棋 = 一条着法序列 + head 游标。moves[0..head) 生效，moves[head..] 是 redo 栈。 */

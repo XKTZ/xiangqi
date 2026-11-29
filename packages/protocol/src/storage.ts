@@ -1,14 +1,22 @@
 import { z } from 'zod';
-import { EndReason, GameCode, GameResult, RoomCode, Username } from './primitives.ts';
+import { EndReason, GameCode, GameResult, RoomCode, SideTimes, TimeControl, Username } from './primitives.ts';
 import { PendingRequest } from './room.ts';
 
-/** RoomDO 存储里的房间状态。整局棋就是一个棋局码。 */
+/** 存储里的时钟（与 @xq/engine 的 Clock 同形）。runningSince 是服务器时间戳。 */
+export const StoredClock = z.object({ control: TimeControl, remaining: SideTimes, runningSince: z.int().nullable() });
+
+/**
+ * RoomDO 存储里的房间状态。整局棋就是一个棋局码。
+ * 新加的字段一律带默认值：读回旧快照失败会让房间被当成空房间重建。
+ */
 export const RoomSnapshot = z.object({
   code: RoomCode,
   gameId: z.string(),
   game: GameCode,
   seats: z.object({ red: Username.nullable(), black: Username.nullable() }),
   pending: PendingRequest.nullable(),
+  /** null = 不限时。 */
+  clock: StoredClock.nullable().default(null),
   version: z.int(),
   startedAt: z.int(),
   lastActivity: z.int(),

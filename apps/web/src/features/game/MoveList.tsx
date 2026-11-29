@@ -1,6 +1,7 @@
 import { type GameRecord, notate, positionAt } from '@xq/engine';
 import { useEffect, useRef } from 'react';
 import { useT } from '../../i18n/index.ts';
+import type { Grade } from '../analysis/grade.ts';
 import { sideName, useDisplay } from './helpers.ts';
 import type { Playback } from './usePlayback.ts';
 
@@ -11,8 +12,18 @@ const icons = {
   last: 'M16 5h2v14h-2zM5 5v14l10-7z',
 } as const;
 
+/** 着法后面的等级记号（好棋不标）。 */
+export const GRADE_MARK: Readonly<Record<Grade, string>> = { best: '★', good: '', inaccuracy: '?!', mistake: '?', blunder: '??' };
+
+interface MoveListProps {
+  readonly game: GameRecord;
+  readonly playback: Playback;
+  /** 复盘分析：grades[ply - 1] 是第 ply 手的等级。 */
+  readonly grades?: readonly (Grade | undefined)[];
+}
+
 /** 着法列表 + 回放按钮。head 之后（redo 栈）的着法划线显示。 */
-export function MoveList({ game, playback }: { game: GameRecord; playback: Playback }) {
+export function MoveList({ game, playback, grades }: MoveListProps) {
   const t = useT();
   const { notation } = useDisplay();
   const listRef = useRef<HTMLDivElement>(null);
@@ -43,11 +54,13 @@ export function MoveList({ game, playback }: { game: GameRecord; playback: Playb
     const move = game.moves[ply - 1];
     if (!move) return <td key={key} />;
     const text = notate(positionAt(game, ply - 1), move, notation);
-    const classes = ['m', ply === playback.shown ? 'cur' : '', ply > game.head ? 'redo' : ''].join(' ');
+    const grade = grades?.[ply - 1];
+    const classes = ['m', ply === playback.shown ? 'cur' : '', ply > game.head ? 'redo' : '', grade ? `g-${grade}` : ''].join(' ');
     return (
       <td key={key} className={classes}>
         <button type="button" disabled={ply > game.head} onClick={() => playback.go(ply)} className={notation === 'cn' ? 'cn' : 'mono'}>
           {text}
+          {grade && GRADE_MARK[grade] && <span className="gm">{GRADE_MARK[grade]}</span>}
         </button>
       </td>
     );

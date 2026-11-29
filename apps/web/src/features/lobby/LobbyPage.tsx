@@ -109,6 +109,11 @@ export function LobbyPage({ me }: { me: string }) {
         <button type="button" className="btn" onClick={() => navigate('/local')}>
           {t('lobby.local')}
         </button>
+        <h3>{t('lobby.ai')}</h3>
+        <p className="note">{t('lobby.aiHint')}</p>
+        <button type="button" className="btn" onClick={() => navigate('/ai')}>
+          {t('lobby.ai')}
+        </button>
       </aside>
     </div>
   );

@@ -1,4 +1,5 @@
 export * from './board.ts';
+export * from './clock.ts';
 export * from './codec.ts';
 export * from './fen.ts';
 export * from './game.ts';

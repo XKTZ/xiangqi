@@ -14,9 +14,19 @@ import {
 import type { ClientMsgInput, Notice, PendingRequest, RoomView } from '@xq/protocol';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Translate, useT } from '../../i18n/index.ts';
+import { navigate } from '../../lib/router.ts';
 import { RoomSocket, type SocketStatus } from '../../lib/socket.ts';
 import { toast } from '../../stores/toast.ts';
 import { GamePicker } from '../archive/GamePicker.tsx';
+import {
+  type ClockBase,
+  TIME_CONTROLS,
+  type TimeControlId,
+  timeControlId,
+  timeControlLabel,
+  timeControlOf,
+  useClockTimes,
+} from '../game/clock.ts';
 import { GameArea } from '../game/GameArea.tsx';
 import { capturedBy, copyText, outcomeReason, outcomeTitle, sideName } from '../game/helpers.ts';
 import { MoveList } from '../game/MoveList.tsx';
@@ -25,7 +35,10 @@ import { ResultOverlay } from '../game/ResultOverlay.tsx';
 import { usePlayback } from '../game/usePlayback.ts';
 import { DisplaySettings } from '../settings/DisplaySettings.tsx';
 
-const requestText = (t: Translate, p: Pick<PendingRequest, 'kind'> & { plies?: number }) => t(`request.${p.kind}`, { n: p.plies ?? 1 });
+function requestText(t: Translate, p: PendingRequest): string {
+  const text = t(`request.${p.kind}`, { n: p.kind === 'undo' || p.kind === 'redo' ? p.plies : 1 });
+  return p.kind === 'load' ? `${text}（${timeControlLabel(t, p.timeControl)}）` : text;
+}
 
 function noticeText(t: Translate, n: Notice): string {
   switch (n.kind) {
@@ -47,6 +60,9 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
   const [confirmResign, setConfirmResign] = useState(false);
   const [showLoad, setShowLoad] = useState(false);
   const [pasted, setPasted] = useState('');
+  const [clockBase, setClockBase] = useState<ClockBase>({ clock: null, at: 0 });
+  const [pickedTc, setPickedTc] = useState<TimeControlId | null>(null);
+  const lastFlag = useRef(0);
   const socketRef = useRef<RoomSocket | null>(null);
   const tRef = useRef(t);
   tRef.current = t;
@@ -58,6 +74,7 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
         switch (msg.t) {
           case 'snapshot':
             setRoom(msg.room);
+            setClockBase({ clock: msg.room.clock, at: performance.now() });
             setOptimistic(null);
             break;
           case 'notice':
@@ -87,6 +104,18 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
   }, [room]);
   const game = optimistic ?? serverGame;
   const playback = usePlayback(game);
+  // 时钟只按服务器确认过的局面倒数，乐观更新的那一手不算
+  const serverTurn = currentPosition(serverGame).turn;
+  const serverOver = outcomeOf(serverGame) !== null;
+  const times = useClockTimes(clockBase, serverTurn, serverOver);
+
+  // 看到行棋方时间归零就报给服务器（谁看到都报，服务器自己核对）；没被接受就隔两秒再报
+  const flagDue = times !== null && clockBase.clock?.running === true && !serverOver && times[serverTurn] <= 0;
+  useEffect(() => {
+    if (!flagDue || performance.now() - lastFlag.current < 2000) return;
+    lastFlag.current = performance.now();
+    socketRef.current?.send({ t: 'flag' });
+  });
 
   if (!room) {
     return <p className="hint pad">{t(status === 'reconnecting' ? 'room.reconnecting' : 'room.connecting')}</p>;
@@ -137,12 +166,19 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
         toMove={!outcome && turn === side}
         captured={capturedBy(game, playback.shown, side)}
         action={action}
+        clock={times?.[side]}
       />
     );
   };
 
   const copyGame = async () => toast((await copyText(encodeGame(game))) ? t('room.gameCopied') : t('toast.copyFailed'));
   const pastedOk = pasted.trim() !== '' && decodeGame(pasted).ok;
+  // 计时挡位默认沿用当前这局的
+  const tc = pickedTc ?? timeControlId(room.clock?.control ?? null);
+  const load = (gameCode: string) => {
+    send({ t: 'request', kind: 'load', code: gameCode, timeControl: timeControlOf(tc) });
+    setShowLoad(false);
+  };
 
   return (
     <div className="room">
@@ -159,6 +195,9 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
               <ResultOverlay outcome={outcome}>
                 <button type="button" className="btn sm" onClick={() => playback.go(0)}>
                   {t('archive.review')}
+                </button>
+                <button type="button" className="btn sm" onClick={() => navigate(`/review#${encodeGame(game)}`)}>
+                  {t('analysis.start')}
                 </button>
                 {mySide && (
                   <button type="button" className="btn sm primary" onClick={() => setShowLoad(true)}>
@@ -196,6 +235,8 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
                 <strong>{t('status.turn', { side: sideName(t, turn) })}</strong> · {t('status.ply', { n: game.head })}
               </>
             )}
+            {' · '}
+            {timeControlLabel(t, room.clock?.control ?? null)}
           </div>
         </section>
 
@@ -284,25 +325,19 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
           {showLoad && canAct && (
             <div className="loadmenu">
               <span className="hint">{t('load.hint')}</span>
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
-                  send({ t: 'request', kind: 'load', code: encodeGame(newGame()) });
-                  setShowLoad(false);
-                }}
-              >
+              <div className="tc-pick">
+                <span className="label">{t('clock.title')}</span>
+                {TIME_CONTROLS.map((c) => (
+                  <button key={c.id} type="button" className="btn sm" aria-pressed={tc === c.id} onClick={() => setPickedTc(c.id)}>
+                    {timeControlLabel(t, c.control)}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="btn sm" onClick={() => load(encodeGame(newGame()))}>
                 {t('load.standard')}
               </button>
               <span className="label">{t('archive.title')}</span>
-              <GamePicker
-                defaultPlayer={me}
-                actionLabel={t('archive.load')}
-                onPick={(g) => {
-                  send({ t: 'request', kind: 'load', code: g.code });
-                  setShowLoad(false);
-                }}
-              />
+              <GamePicker defaultPlayer={me} actionLabel={t('archive.load')} onPick={(g) => load(g.code)} />
               <details>
                 <summary className="hint">{t('load.paste')}</summary>
                 <div className="stack tight">
@@ -319,9 +354,8 @@ export function RoomPage({ code, me }: { code: string; me: string }) {
                     className="btn sm"
                     disabled={!pastedOk}
                     onClick={() => {
-                      send({ t: 'request', kind: 'load', code: pasted.trim() });
+                      load(pasted.trim());
                       setPasted('');
-                      setShowLoad(false);
                     }}
                   >
                     {t('load.pasteButton')}

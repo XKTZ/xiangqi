@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ErrorCode, GameCode, Iccs, Side, Username } from './primitives.ts';
+import { ErrorCode, GameCode, Iccs, Side, TimeControl, Username } from './primitives.ts';
 import { RequestKind, RoomView } from './room.ts';
 
 // ---------------- C → S ----------------
@@ -8,7 +8,8 @@ const Req = z.literal('request');
 export const RequestMsg = z.discriminatedUnion('kind', [
   z.object({ t: Req, kind: z.literal(['undo', 'redo']), plies: z.int().min(1).max(20).default(1) }),
   z.object({ t: Req, kind: z.literal(['swap', 'draw']) }),
-  z.object({ t: Req, kind: z.literal('load'), code: GameCode }),
+  /** 载入新局时一并选定计时；null = 不限时。 */
+  z.object({ t: Req, kind: z.literal('load'), code: GameCode, timeControl: TimeControl.nullable().default(null) }),
 ]);
 
 export const ClientMsg = z.discriminatedUnion('t', [
@@ -20,6 +21,8 @@ export const ClientMsg = z.discriminatedUnion('t', [
   z.object({ t: z.literal('respond'), id: z.string(), accept: z.boolean() }),
   z.object({ t: z.literal('cancel'), id: z.string() }),
   z.object({ t: z.literal('resign') }),
+  /** 任何人看到行棋方时间归零时发送；服务器用自己的时间核对后判超时负。 */
+  z.object({ t: z.literal('flag') }),
 ]);
 export type ClientMsg = z.infer<typeof ClientMsg>;
 export type ClientMsgInput = z.input<typeof ClientMsg>;

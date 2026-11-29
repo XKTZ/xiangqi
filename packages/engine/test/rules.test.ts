@@ -10,9 +10,11 @@ import {
   outcomeOf,
   parseFen,
   parseIccs,
+  parseUci,
   playMove,
   START_POSITION,
   squareAt,
+  uciOf,
 } from '../src/index.ts';
 
 function perft(pos: Position, depth: number): number {
@@ -73,5 +75,15 @@ describe('rules', () => {
     expect(notate(START_POSITION, first, 'wxf')).toBe('C2.5');
     const afterFirst = { board: applyMove(START_POSITION.board, first), turn: 'black' as const };
     expect(notate(afterFirst, second, 'cn')).toBe('马8进7');
+  });
+
+  test('engine UCI coordinates use ranks 1..10', () => {
+    const cannon = parseIccs('h2e2');
+    if (!cannon) throw new Error('bad iccs');
+    expect(uciOf(cannon)).toBe('h3e3');
+    expect(parseUci('h3e3')).toEqual(cannon);
+    expect(parseUci('a10a9')).toEqual(parseIccs('a9a8'));
+    expect(parseUci('a0a1')).toBeNull();
+    for (const move of legalMoves(START_POSITION)) expect(parseUci(uciOf(move))).toEqual(move);
   });
 });

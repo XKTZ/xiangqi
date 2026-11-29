@@ -2,6 +2,7 @@ import type { Side } from '@xq/engine';
 import type { ReactNode } from 'react';
 import { useT } from '../../i18n/index.ts';
 import { CapturedPieces } from './CapturedPieces.tsx';
+import { formatClock } from './clock.ts';
 import { type Captured, sideName } from './helpers.ts';
 
 interface PlayerBarProps {
@@ -12,9 +13,11 @@ interface PlayerBarProps {
   readonly toMove: boolean;
   readonly captured: readonly Captured[];
   readonly action?: ReactNode;
+  /** 剩余毫秒；undefined = 不限时，不显示。 */
+  readonly clock?: number | undefined;
 }
 
-export function PlayerBar({ side, name, online, isMe, toMove, captured, action }: PlayerBarProps) {
+export function PlayerBar({ side, name, online, isMe, toMove, captured, action, clock }: PlayerBarProps) {
   const t = useT();
   return (
     <div className={`pbar${toMove ? ' turn' : ''}`}>
@@ -45,6 +48,11 @@ export function PlayerBar({ side, name, online, isMe, toMove, captured, action }
         )}
       </div>
       {action}
+      {clock !== undefined && (
+        <span className={`clock${toMove ? ' ticking' : ''}${clock < 30_000 ? ' low' : ''}`} role="timer">
+          {formatClock(clock)}
+        </span>
+      )}
     </div>
   );
 }

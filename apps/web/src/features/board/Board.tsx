@@ -29,6 +29,8 @@ export interface BoardMarks {
   /** 右键查看：任意棋子在当前局面下能走的位置（虚线显示）。 */
   readonly peek: { readonly sq: Square; readonly targets: readonly Square[] } | null;
   readonly arrows: readonly Move[];
+  /** 引擎给出的提示着法。 */
+  readonly hint: Move | null;
   /** 双方控制范围：每个格子被红 / 黑各几个子控制。null = 不显示。 */
   readonly control: Readonly<Record<Side, readonly number[]>> | null;
 }
@@ -102,6 +104,32 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
   };
 
   const arrowColor = t.selected;
+
+  /** 箭头：自己画的是实线，引擎提示是虚线。 */
+  const arrow = (m: Move, dashed: boolean) => {
+    const x1 = sx(m.from);
+    const y1 = sy(m.from);
+    const dx = sx(m.to) - x1;
+    const dy = sy(m.to) - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const shorten = 22; // 箭头停在目标棋子边缘
+    return (
+      <line
+        key={`${dashed ? 'h' : 'a'}${m.from}-${m.to}`}
+        x1={x1}
+        y1={y1}
+        x2={x1 + dx * (1 - shorten / len)}
+        y2={y1 + dy * (1 - shorten / len)}
+        stroke={arrowColor}
+        strokeWidth={9}
+        strokeLinecap="round"
+        strokeDasharray={dashed ? '12 14' : undefined}
+        opacity={dashed ? 0.85 : 0.7}
+        markerEnd={`url(#arrow-${t.id})`}
+        pointerEvents="none"
+      />
+    );
+  };
 
   const bottomSide = flipped ? 'black' : 'red';
   const topSide = opponent(bottomSide);
@@ -227,29 +255,8 @@ export function Board({ position, theme: t, notation, flipped, marks, landed, la
           </g>
         )}
 
-        {marks.arrows.map((m) => {
-          const x1 = sx(m.from);
-          const y1 = sy(m.from);
-          const dx = sx(m.to) - x1;
-          const dy = sy(m.to) - y1;
-          const len = Math.hypot(dx, dy) || 1;
-          const shorten = 22; // 箭头停在目标棋子边缘
-          return (
-            <line
-              key={`a${m.from}-${m.to}`}
-              x1={x1}
-              y1={y1}
-              x2={x1 + dx * (1 - shorten / len)}
-              y2={y1 + dy * (1 - shorten / len)}
-              stroke={arrowColor}
-              strokeWidth={9}
-              strokeLinecap="round"
-              opacity={0.7}
-              markerEnd={`url(#arrow-${t.id})`}
-              pointerEvents="none"
-            />
-          );
-        })}
+        {marks.arrows.map((m) => arrow(m, false))}
+        {marks.hint && arrow(marks.hint, true)}
       </svg>
     </button>
   );

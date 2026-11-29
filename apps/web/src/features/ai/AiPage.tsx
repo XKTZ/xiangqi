@@ -1,0 +1,249 @@
+import {
+  currentPosition,
+  encodeGame,
+  type GameRecord,
+  legalMoves,
+  newGame,
+  opponent,
+  outcomeOf,
+  playMove,
+  redoMoves,
+  resign,
+  type Side,
+  undoMoves,
+} from '@xq/engine';
+import { useEffect, useState } from 'react';
+import { z } from 'zod';
+import { useT } from '../../i18n/index.ts';
+import { navigate } from '../../lib/router.ts';
+import { toast } from '../../stores/toast.ts';
+import { GameArea } from '../game/GameArea.tsx';
+import { capturedBy, copyText } from '../game/helpers.ts';
+import { MoveList } from '../game/MoveList.tsx';
+import { PasteGame } from '../game/PasteGame.tsx';
+import { PlayerBar } from '../game/PlayerBar.tsx';
+import { ResultOverlay } from '../game/ResultOverlay.tsx';
+import { usePlayback } from '../game/usePlayback.ts';
+import { useSavedGame } from '../game/useSavedGame.ts';
+import { DisplaySettings } from '../settings/DisplaySettings.tsx';
+import { type Engine, type EngineError, engineSupported, loadEngine } from './engine.ts';
+import { DEFAULT_LEVEL, LEVEL_IDS, LEVELS, type LevelId, MIN_THINK_MS } from './levels.ts';
+import { useHint } from './useHint.ts';
+
+const SETTINGS_KEY = 'xq.ai.settings';
+
+const Settings = z.object({
+  human: z.enum(['red', 'black']).catch('red'),
+  level: z.literal([...LEVEL_IDS]).catch(DEFAULT_LEVEL),
+});
+type Settings = z.infer<typeof Settings>;
+
+function loadSettings(): Settings {
+  try {
+    return Settings.parse(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}'));
+  } catch {
+    return Settings.parse({});
+  }
+}
+
+type EngineState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly engine: Engine }
+  | { readonly status: 'error'; readonly error: EngineError };
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** 人机对弈：引擎在浏览器里跑（WASM），对局只存在本机。 */
+export function AiPage() {
+  const t = useT();
+  const [game, setGame] = useSavedGame('xq.ai', '/ai');
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [flipped, setFlipped] = useState(settings.human === 'black');
+  const [engine, setEngine] = useState<EngineState>({ status: 'loading' });
+  const playback = usePlayback(game);
+  const outcome = outcomeOf(game);
+  const turn = currentPosition(game).turn;
+  const { human, level } = settings;
+  const ai = opponent(human);
+  const aiToMove = !outcome && turn === ai;
+  const thinking = aiToMove && engine.status === 'ready';
+  const hint = useHint(game);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // 存不了就算了
+    }
+  }, [settings]);
+
+  useEffect(() => {
+    let alive = true;
+    loadEngine().then(
+      (e) => alive && setEngine({ status: 'ready', engine: e }),
+      () => alive && setEngine({ status: 'error', error: engineSupported() ? 'failed' : 'unsupported' }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // 轮到电脑：开始搜索。局面、难度一变（悔棋、新局、换边）就丢弃这次结果并让引擎停下。
+  useEffect(() => {
+    if (engine.status !== 'ready' || !aiToMove) return;
+    let cancelled = false;
+    const started = Date.now();
+    engine.engine
+      .bestMove(game, LEVELS[level])
+      .then(async (move) => {
+        await sleep(MIN_THINK_MS - (Date.now() - started));
+        if (cancelled) return;
+        // 引擎的规则与我们的若有分歧（极少见），退而走第一个合法着法，保证对局能继续
+        const fallback = legalMoves(currentPosition(game))[0];
+        const next = (move && playMove(game, move)) ?? (fallback ? playMove(game, fallback) : null);
+        if (next) setGame(next);
+      })
+      .catch(() => !cancelled && setEngine({ status: 'error', error: 'failed' }));
+    return () => {
+      cancelled = true;
+      engine.engine.stop();
+    };
+  }, [engine, aiToMove, game, level, setGame]);
+
+  const update = (next: GameRecord | null) => next && setGame(next);
+  // 悔棋：退回到上一次轮到自己的局面（通常是两手）；电脑思考中时只退自己那一手
+  const undoPlies = turn === human ? 2 : 1;
+  const redoPlies = turn === human ? Math.min(2, game.moves.length - game.head) : 1;
+  const levelName = t(`ai.level.${level}`);
+
+  const bar = (side: Side) => (
+    <PlayerBar
+      side={side}
+      name={side === human ? t('ai.human') : `${t('ai.computer')} · ${levelName}`}
+      online={null}
+      isMe={side === human}
+      toMove={!outcome && turn === side}
+      captured={capturedBy(game, playback.shown, side)}
+      action={side === ai && thinking ? <span className="chip wait">{t('ai.thinking')}</span> : undefined}
+    />
+  );
+
+  const playAs = (side: Side) => {
+    setSettings({ ...settings, human: side });
+    setFlipped(side === 'black');
+  };
+
+  return (
+    <div className="room">
+      <section className="stage">
+        {bar(flipped ? 'red' : 'black')}
+        <GameArea
+          game={game}
+          playback={playback}
+          flipped={flipped}
+          blockReason={(side) => (side === ai ? t('ai.wait') : null)}
+          onMove={(move) => update(playMove(game, move))}
+          overlay={
+            outcome && (
+              <ResultOverlay outcome={outcome}>
+                <button type="button" className="btn sm" onClick={() => navigate(`/review#${encodeGame(game)}`)}>
+                  {t('analysis.start')}
+                </button>
+              </ResultOverlay>
+            )
+          }
+          hint={hint.move}
+        />
+        {bar(flipped ? 'black' : 'red')}
+      </section>
+
+      <aside className="panel">
+        <section>
+          <div className="row">
+            <h2>{t('ai.title')}</h2>
+          </div>
+          {engine.status === 'loading' && <p className="hint">{t('ai.loading')}</p>}
+          {engine.status === 'error' && <p className="err">{t(`ai.${engine.error}`)}</p>}
+          <div className="row">
+            <span className="hint">{t('ai.playAs')}</span>
+            {(['red', 'black'] as const).map((side) => (
+              <button key={side} type="button" className="btn sm" aria-pressed={human === side} onClick={() => playAs(side)}>
+                {t(side === 'red' ? 'side.red' : 'side.black')}
+              </button>
+            ))}
+          </div>
+          <div className="row">
+            <label htmlFor="ai-level" className="hint">
+              {t('ai.levelLabel')}
+            </label>
+            <select
+              id="ai-level"
+              value={level}
+              onChange={(e) => {
+                const parsed = Settings.shape.level.safeParse(Number(e.target.value));
+                if (parsed.success) setSettings({ ...settings, level: parsed.data });
+              }}
+            >
+              {LEVEL_IDS.map((id: LevelId) => (
+                <option key={id} value={id}>
+                  {id} · {t(`ai.level.${id}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="hint">{t('ai.hint')}</p>
+        </section>
+        <section>
+          <h3>{t('moves.title')}</h3>
+          <MoveList game={game} playback={playback} />
+        </section>
+        <section>
+          <h3>{t('actions.title')}</h3>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={outcome !== null || turn !== human || playback.replaying || hint.thinking}
+              onClick={hint.request}
+            >
+              {t(hint.thinking ? 'hint.thinking' : 'hint.button')}
+            </button>
+            <button type="button" className="btn" disabled={game.head < undoPlies} onClick={() => update(undoMoves(game, undoPlies))}>
+              {t('actions.undo')}
+            </button>
+            <button type="button" className="btn" disabled={redoPlies < 1} onClick={() => update(redoMoves(game, redoPlies))}>
+              {t('actions.redo')}
+            </button>
+            <button type="button" className="btn" disabled={outcome !== null} onClick={() => setGame(resign(game, human))}>
+              {t('actions.resign')}
+            </button>
+            <button type="button" className="btn" onClick={() => setGame(newGame())}>
+              {t('local.new')}
+            </button>
+          </div>
+          <div className="row">
+            <button
+              type="button"
+              className="btn sm"
+              onClick={async () => toast((await copyText(encodeGame(game))) ? t('room.gameCopied') : t('toast.copyFailed'))}
+            >
+              {t('actions.copyGame')}
+            </button>
+            <button type="button" className="btn sm" onClick={() => navigate(`/review#${encodeGame(game)}`)}>
+              {t('archive.review')}
+            </button>
+          </div>
+          <PasteGame onLoad={setGame} />
+        </section>
+        <DisplaySettings flipped={flipped} onFlip={setFlipped} />
+        <p className="hint pad">
+          {t('ai.credit')}{' '}
+          <a href="https://github.com/fairy-stockfish/Fairy-Stockfish" target="_blank" rel="noreferrer">
+            Fairy-Stockfish
+          </a>{' '}
+          (GPL-3.0)
+        </p>
+      </aside>
+    </div>
+  );
+}

@@ -61,6 +61,11 @@ export function resign(game: GameRecord, loser: Side): GameRecord {
   return { ...game, ended: { winner: opponent(loser), reason: 'resign' } };
 }
 
+/** 超时判负：loser 的时间用完。 */
+export function timeout(game: GameRecord, loser: Side): GameRecord {
+  return { ...game, ended: { winner: opponent(loser), reason: 'timeout' } };
+}
+
 export function agreeDraw(game: GameRecord): GameRecord {
   return { ...game, ended: { winner: 'draw', reason: 'draw' } };
 }

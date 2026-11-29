@@ -78,6 +78,7 @@ interface RoomState {
   game: GameRecord;
   seats: { red: string | null; black: string | null };
   pending: PendingRequest | null; // 悔棋 / 重做 / 换座 / 和棋 / 载入
+  clock: Clock | null; // 计时，null = 不限时，见 §12
   version: number; // 每次变更 +1
   lastActivity: number;
 }
@@ -91,7 +92,7 @@ interface RoomState {
 ```
 XQ1- + base64url(
   flags(1B)          bit0 自定义起始局面   bit1 存在 redo 尾巴
-  result(1B)         0 无 / 1 红胜(认输) / 2 黑胜(认输) / 3 和棋
+  result(1B)         0 无 / 1 红胜(认输) / 2 黑胜(认输) / 3 和棋 / 4 红胜(超时) / 5 黑胜(超时)
   [自定义局面]        行棋方(1B) 子数(1B) 每子 2B：(side<<3 | kind, square)
   varint 着法总数
   [varint head]      仅当有 redo 尾巴
@@ -168,7 +169,7 @@ chinese-chess/
 │        └─ features/
 │           ├─ board/        # Board.tsx：纯渲染，标记层 BoardMarks 留给以后的辅助功能
 │           ├─ game/         # GameArea（选子走子）· MoveList（着法 + 回放）· PlayerBar · usePlayback
-│           ├─ auth/ · lobby/ · room/ · local/ · review/ · archive/（历史对局筛选）· settings/
+│           ├─ auth/ · lobby/ · room/ · local/ · ai/（人机对弈）· review/ · archive/（历史对局筛选）· settings/
 ```
 
 依赖方向：`engine ← protocol ← web / server`，无环。`room/reducer.ts` 只依赖 engine 与 protocol，可以直接 `bun test`。
@@ -192,7 +193,7 @@ chinese-chess/
 所有形状以 zod schema 定义在 `@xq/protocol`，TS 类型只通过 `z.infer` 得到，不手写重复的 interface。具体定义见 `packages/protocol/src/`。
 
 **客户端 → 服务器**（`ClientMsg`，判别联合，嵌套的 `request` 再按 `kind` 区分）：
-`sit` · `stand` · `move { move: "h2e2", atPly }` · `request { kind: undo | redo | swap | draw | load }` · `respond` · `cancel` · `resign`。
+`sit` · `stand` · `move { move: "h2e2", atPly }` · `request { kind: undo | redo | swap | draw | load(code, timeControl) }` · `respond` · `cancel` · `resign` · `flag`（报告行棋方超时）。
 
 **服务器 → 客户端**（`ServerMsg`）：
 - `snapshot`：房间完整状态（对局以棋局码传输，几百字节）。**每次变更都广播完整快照**，客户端直接替换，不存在增量同步出错的问题。
@@ -322,7 +323,7 @@ CREATE TABLE games (                        -- 历史对局：只追加，像对
   red        TEXT, black TEXT,
   code       TEXT NOT NULL,                 -- 棋局码
   result     TEXT NOT NULL,                 -- red | black | draw | unfinished
-  reason     TEXT,                          -- mate | stalemate | resign | draw | idle | replaced
+  reason     TEXT,                          -- mate | stalemate | resign | timeout | draw | idle | replaced
   plies      INTEGER NOT NULL,
   started_at INTEGER NOT NULL,
   ended_at   INTEGER NOT NULL
@@ -431,8 +432,9 @@ bun run fix     # biome check --write .
 | `zod`                                                   | 唯一校验库                              |
 | `vite` `@vitejs/plugin-react`                           | 前端打包（开发依赖）                    |
 | `typescript@7`· `@biomejs/biome` · `wrangler` | 类型检查、lint/format、部署（开发依赖） |
+| `fairy-stockfish-nnue.wasm` | 人机对弈引擎（GPL-3.0），只在浏览器里运行，见 §11 |
 
-**不用**：象棋库、UI 组件库、CSS 框架、状态库、socket.io、i18n 库、auth 库、ORM。
+**不用**：象棋规则库（规则全部自研；人机对弈的引擎只负责"想棋"）、UI 组件库、CSS 框架、状态库、socket.io、i18n 库、auth 库、ORM。
 
 ---
 
@@ -477,3 +479,55 @@ bun run fix     # biome check --write .
 | 双方控制范围 | 显示设置里勾选（默认关） | 每个交叉点左下角红色数字 = 红方几个子能走到或保护这里，右下角为黑方；由 `@xq/engine` 的 `controlCounts` 计算 |
 
 左键点一下清除查看与箭头；局面一变（任何一方走子、悔棋、回放）也会自动清除。
+
+---
+
+## 11. 人机对弈
+
+完全在浏览器里进行，后端不知道它的存在（与同屏对弈一样，对局只存 localStorage，不归档）。
+
+- **引擎**：Fairy-Stockfish 的 WASM 版本（npm `fairy-stockfish-nnue.wasm`，GPL-3.0），原生支持 `UCI_Variant xiangqi`。Workers 免费版每请求只有约 10ms CPU，引擎不可能放在后端。
+- **文件**：`vite.config.ts` 的 `engineAssets` 插件把 `stockfish.js / .wasm / .worker.js` 原样放到 `/engine/`（开发时直接读 node_modules，构建时拷进 dist）。进入 `/ai` 时才下载（wasm 约 1.6 MB，gzip 后约 0.5 MB）。
+- **跨源隔离**：引擎是多线程版本，需要 `SharedArrayBuffer`，所以全站带 `COOP: same-origin` + `COEP: require-corp`（线上 `apps/web/public/_headers`，本地 `vite.config.ts`）。Google Fonts 自带 `Cross-Origin-Resource-Policy: cross-origin`，不受影响。
+- **坐标**：引擎的 UCI 行号是 1..10（炮二平五 = `h3e3`），ICCS 是 0..9；转换在 `@xq/engine` 的 `uciOf / parseUci`。
+- **局面**：每次发 `position fen <起始局面> moves <全部着法>`，引擎才能判断重复与长将。
+- **难度**：`features/ai/levels.ts`，八挡 = `Skill Level`（-20..20）+ 深度 / 时间限制，按引擎自对弈粗测拉开梯度（相邻两挡高一挡约赢七成）。没有加载 NNUE 网络（象棋网络 11 MB），传统评估已足够强；以后可给"大师"挡按需下载。
+- **提示**：`features/ai/useHint.ts`，满棋力想 0.8 秒，在棋盘上画一条虚线箭头；人机对弈与同屏对弈都有，联机房间没有。局面一变箭头就消失。
+
+---
+
+## 12. 计时（不限时 / 10 分钟 / 20 分钟）
+
+朋友间对弈，按"大家都守规矩"设计：不用 alarm 掐表，超时由看到的客户端报告、服务器核对。
+
+- **时钟属于一局棋**：开新局（`load` 请求）时一并选定 `timeControl`，对方同意后随新局生效；房间里不单独存"房间挡位"，选择框默认沿用当前这局的。
+- **模型**（`@xq/engine` 的 `clock.ts`，纯函数）：`{ control, remaining: { red, black }, runningSince }`。只存上次结算时的剩余时间和行棋方开始想的服务器时间戳，当前剩余 = `remaining[行棋方] - (now - runningSince)`。用绝对时间戳，所以 DO 休眠、重启不影响计时。
+- **结算**：reducer 在每次房间状态变化后统一调用 `syncClock`，各消息的处理逻辑不用关心计时。走子给走完的一方加秒（目前挡位都不加秒，模型已支持）；悔棋 / 重做不退还时间。
+- **何时在走**：已经开局（红方第一步不计时）、未分胜负、双方都坐着。有人离座就暂停；掉线不暂停。
+- **超时**：客户端看到行棋方时间归零就发 `{ t: 'flag' }`（观战者也会发，重复发无害）；服务器用自己的时间核对，到点了才判负。超时后才到的走子直接按超时处理。没人在线时没人报，等有人进房立刻会报。
+- **显示**：快照里的 `clock.remaining` 是服务器发出那一刻的剩余时间，客户端从收到时起自己倒数，不需要对表。
+
+### 对持久层的影响
+
+| 位置 | 变化 | 兼容性 |
+|---|---|---|
+| DO 存储 `room`（`RoomSnapshot`） | 新增 `clock`；待处理的 `load` 请求新增 `timeControl` | 两者都带 `.default(null)`：旧快照照常读回。**这点很重要**：读回失败会让房间被当成空房间重建 |
+| 棋局码 result 字节 | 新增 4 / 5 = 红 / 黑超时胜 | 只往后加取值，旧码全部照常解码，不用升 `XQ2` |
+| D1 `games.reason` | 多一个取值 `timeout` | 本来就是 TEXT 列、没有约束，**不用改表** |
+| D1 `rooms` | 不变 | — |
+| 计时挡位本身 | 不进 D1，历史对局里看不到"这是 10 分钟局" | 以后要在大厅显示或按挡位筛选，再给 `rooms` / `games` 加列（需要对线上库执行一次 `ALTER TABLE`） |
+| 每步用时 | 不记录 | 棋局码只存着法；要做"每步用时"回放得另加字段 |
+
+---
+
+## 13. 复盘分析（逐手评级 + 引擎首选）
+
+纯前端，与人机对弈共用同一个浏览器引擎；服务器和 D1 都不知道。只在对局结束后提供（复盘页，以及联机房间 / 人机 / 同屏结果卡片上的「分析这局」），进行中的联机对局不提供。
+
+- **流程**（`features/analysis/useAnalysis.ts`）：用户点「分析这局」后，逐个局面 `go depth 12 movetime 1500`，满棋力。走完一步后的分数就是下一个局面分数的相反数，所以 N 手只分析 N+1 个局面。边算边出结果，可以停止、继续。实测一局 72 手约 15 秒（每个局面约 0.2 秒，3 线程）。
+- **终局局面**（将死 / 困毙）不问引擎，直接记为 `mate 0`（行棋方已负）。
+- **评级**（`features/analysis/grade.ts`，纯函数，`apps/web/test/grade.test.ts`）：分数 → 行棋方胜率 `100 / (1 + e^(-K·cp))`；这一步让自己胜率下降 ≥ 30 / 20 / 10 个百分点为败着 / 错着 / 缓着，走了引擎首选为最佳，其余为好棋。单步准确度与 lichess 同一公式，玩家准确率取平均。
+- **K 的校准**：国际象棋用 0.00368。2026-11 用 36 局 4–6 挡引擎对局（3180 个局面，深度 10 打分）按最大似然拟合，最优约 0.00495，取 0.005。样本不大，只是粗略校准。
+- **已知特点**：和 lichess 一样，一方因一步败着落到几乎必输之后，后面的坏棋胜率几乎不再下降，所以输的一方准确率也可能挺高。以后觉得不准，可以改成 lichess 的"按局面波动加权 + 调和平均"。
+- **显示**：着法列表标记号（★ 最佳、?! 缓着、? 错着、?? 败着）并着色；棋盘用虚线箭头画出"当前显示的局面"的引擎首选；面板里有优劣条、当前这一手的评价（附「看首选」跳回走之前的局面），以及双方准确率与各等级手数。
+- **缓存**：结果按棋局码存 localStorage（`xq.analysis.v1`，最近 30 局，每局几 KB）。改了分析参数或评分方式就换键名，旧缓存自然作废。

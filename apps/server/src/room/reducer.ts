@@ -2,6 +2,8 @@ import {
   agreeDraw,
   currentPosition,
   decodeGame,
+  isFlagged,
+  newClock,
   opponent,
   outcomeOf,
   parseIccs,
@@ -9,10 +11,12 @@ import {
   redoMoves,
   resign,
   type Side,
+  settleClock,
+  timeout,
   undoMoves,
 } from '@xq/engine';
 import type { ArchiveItem, ClientMsg, ErrorCode, Notice, PendingRequest } from '@xq/protocol';
-import { archiveOf, type RoomState, sideOf } from './state.ts';
+import { archiveOf, clockRunning, type RoomState, sideOf } from './state.ts';
 
 export interface ReduceContext {
   readonly actor: string;
@@ -40,6 +44,35 @@ const assertNever = (value: never): never => {
 
 /** 房间逻辑：纯函数，不碰 IO。返回的 state 与输入相同表示无变化。 */
 export function reduce(state: RoomState, msg: ClientMsg, ctx: ReduceContext): ReduceResult {
+  const result = reduceRoom(state, msg, ctx);
+  if (!result.ok || result.state === state) return result;
+  return { ...result, state: syncClock(state, result.state, msg.t === 'move', ctx.now) };
+}
+
+/**
+ * 每次房间状态变化后统一结算时钟，各条消息的处理逻辑不用关心计时：
+ * 扣掉变化前行棋方的用时（走子还要加秒），再按新状态决定时钟是否继续走。
+ * 悔棋 / 重做不退还时间；有人离座、对局结束时时钟停下。
+ */
+function syncClock(before: RoomState, after: RoomState, isMoveMsg: boolean, now: number): RoomState {
+  const clock = after.clock;
+  if (!clock) return after;
+  const running = clockRunning(after);
+  // 载入了新局：时钟是新建的，只需决定是否开始走
+  if (before.gameId !== after.gameId || !before.clock) return { ...after, clock: { ...clock, runningSince: running ? now : null } };
+  const moved = isMoveMsg && after.game.head === before.game.head + 1;
+  return { ...after, clock: settleClock(clock, currentPosition(before.game).turn, now, { moved, running }) };
+}
+
+/** 行棋方时间已用完：判超时负并归档。 */
+function timedOut(state: RoomState, ctx: ReduceContext): ReduceResult | null {
+  const turn = currentPosition(state.game).turn;
+  if (!state.clock || outcomeOf(state.game) || !isFlagged(state.clock, turn, ctx.now)) return null;
+  const next = { ...state, game: timeout(state.game, turn), pending: null };
+  return ok(next, [], [archiveOf(next, ctx.now)]);
+}
+
+function reduceRoom(state: RoomState, msg: ClientMsg, ctx: ReduceContext): ReduceResult {
   const { actor } = ctx;
   const mySide = sideOf(state, actor);
 
@@ -68,6 +101,9 @@ export function reduce(state: RoomState, msg: ClientMsg, ctx: ReduceContext): Re
       if (state.pending) return fail('PENDING_EXISTS');
       if (msg.atPly !== state.game.head) return fail('STALE_PLY');
       if (currentPosition(state.game).turn !== mySide) return fail('NOT_YOUR_TURN');
+      // 时间到了才落子：这步不算，直接判超时
+      const late = timedOut(state, ctx);
+      if (late) return late;
       const move = parseIccs(msg.move);
       const game = move ? playMove(state.game, move) : null;
       if (!game) return fail('ILLEGAL_MOVE');
@@ -98,7 +134,7 @@ export function reduce(state: RoomState, msg: ClientMsg, ctx: ReduceContext): Re
           break;
         case 'load':
           if (!decodeGame(msg.code).ok) return fail('INVALID_GAME_CODE');
-          pending = { ...base, kind: 'load', code: msg.code };
+          pending = { ...base, kind: 'load', code: msg.code, timeControl: msg.timeControl };
           break;
         default:
           return assertNever(msg);
@@ -131,6 +167,10 @@ export function reduce(state: RoomState, msg: ClientMsg, ctx: ReduceContext): Re
       return ok(next, [{ kind: 'resigned', by: actor }], [archiveOf(next, ctx.now)]);
     }
 
+    case 'flag':
+      // 谁都可以报（包括观战者）；没超时就当没发生，不报错
+      return timedOut(state, ctx) ?? ok(state);
+
     default:
       return assertNever(msg);
   }
@@ -162,7 +202,8 @@ function execute(state: RoomState, p: PendingRequest, ctx: ReduceContext, notice
       if (!decoded.ok) return fail('INVALID_GAME_CODE');
       // 旧局有着法则先归档（已分胜负的保留结果，否则记为被替换）
       const old = archiveOf(state, ctx.now, 'replaced');
-      const next: RoomState = { ...base, gameId: ctx.newId(), game: decoded.game, startedAt: ctx.now };
+      const clock = p.timeControl ? newClock(p.timeControl) : null;
+      const next: RoomState = { ...base, gameId: ctx.newId(), game: decoded.game, clock, startedAt: ctx.now };
       return ok(next, notices, [old]);
     }
     default:

@@ -22,6 +22,21 @@ export function parseIccs(text: string): Move | null {
   return { from: squareAt(9 - Number(fr), FILES.indexOf(fc)), to: squareAt(9 - Number(tr), FILES.indexOf(tc)) };
 }
 
+/**
+ * 引擎（Fairy-Stockfish）用的 UCI 坐标：与 ICCS 相同，只是行号从 1 数到 10（红方底线为 1）。
+ * 炮二平五：ICCS h2e2，UCI h3e3；黑方底线的车 a10a9。
+ */
+const uciSquare = (sq: number): string => `${FILES.charAt(colOf(sq))}${10 - rowOf(sq)}`;
+
+export const uciOf = (move: Move): string => uciSquare(move.from) + uciSquare(move.to);
+
+export function parseUci(text: string): Move | null {
+  const m = /^([a-i])(10|[1-9])([a-i])(10|[1-9])$/.exec(text);
+  if (!m) return null;
+  const [, fc = '', fr = '', tc = '', tr = ''] = m;
+  return { from: squareAt(10 - Number(fr), FILES.indexOf(fc)), to: squareAt(10 - Number(tr), FILES.indexOf(tc)) };
+}
+
 /** 纵线编号：红方从右往左 1..9，黑方（从黑方看）从右往左 1..9。 */
 export const fileNumber = (side: Side, col: number): number => (side === 'red' ? 9 - col : col + 1);
 

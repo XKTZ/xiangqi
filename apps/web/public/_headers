@@ -1,0 +1,4 @@
+# 人机对弈引擎需要 SharedArrayBuffer，整个站点开启跨源隔离（Cloudflare 静态资源读取这个文件）
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

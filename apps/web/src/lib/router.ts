@@ -20,6 +20,7 @@ export type Route =
   | { readonly name: 'room'; readonly code: string }
   | { readonly name: 'review' }
   | { readonly name: 'local' }
+  | { readonly name: 'ai' }
   | { readonly name: 'notFound' };
 
 export function matchRoute(pathname: string): Route {
@@ -27,6 +28,7 @@ export function matchRoute(pathname: string): Route {
   if (pathname === '/login') return { name: 'login' };
   if (pathname === '/review') return { name: 'review' };
   if (pathname === '/local') return { name: 'local' };
+  if (pathname === '/ai') return { name: 'ai' };
   const room = /^\/room\/(\d{4})$/.exec(pathname);
   if (room?.[1]) return { name: 'room', code: room[1] };
   return { name: 'notFound' };

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect } from 'react';
+import { AiPage } from './features/ai/AiPage.tsx';
 import { LoginPage } from './features/auth/LoginPage.tsx';
 import { LobbyPage } from './features/lobby/LobbyPage.tsx';
 import { LocalPage } from './features/local/LocalPage.tsx';
@@ -32,6 +33,9 @@ function TopBar({ name }: { name: string | null }) {
         </button>
         <button type="button" onClick={() => navigate('/local')}>
           {t('nav.local')}
+        </button>
+        <button type="button" onClick={() => navigate('/ai')}>
+          {t('nav.ai')}
         </button>
         <button type="button" onClick={() => setPref('lang', lang === 'zh' ? 'en' : 'zh')}>
           {t('lang.switch')}
@@ -73,7 +77,7 @@ export function App() {
     document.title = t('app.name');
   }, [lang, t]);
 
-  // 同屏对弈与复盘不需要登录；其余页面需要
+  // 同屏对弈、人机对弈与复盘不需要登录；其余页面需要
   const needsAuth = route.name === 'lobby' || route.name === 'room';
   useEffect(() => {
     if (auth.status === 'anonymous' && needsAuth) navigate('/login', true);
@@ -83,6 +87,7 @@ export function App() {
   const name = auth.status === 'signedIn' ? auth.name : null;
   let page: ReactNode = <p className="hint pad">{t('common.loading')}</p>;
   if (route.name === 'local') page = <LocalPage />;
+  else if (route.name === 'ai') page = <AiPage />;
   else if (route.name === 'review') page = <ReviewPage />;
   else if (route.name === 'login') page = auth.status === 'anonymous' ? <LoginPage /> : page;
   else if (route.name === 'notFound') page = <p className="hint pad">{t('notFound.title')}</p>;

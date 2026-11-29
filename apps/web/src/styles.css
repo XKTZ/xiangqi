@@ -365,6 +365,34 @@ details summary {
   line-height: 1.25;
   min-width: 0;
 }
+.pbar .clock {
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  flex: none;
+}
+.pbar .clock.ticking {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.pbar .clock.low {
+  color: var(--red);
+}
+.pbar .clock.ticking.low {
+  background: var(--red);
+  color: var(--raise);
+}
+.tc-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .pbar .empty {
   color: var(--faint);
   font-style: italic;
@@ -612,6 +640,72 @@ details summary {
 .moves td.redo button {
   color: var(--faint);
   text-decoration: line-through;
+}
+.moves .gm {
+  margin-left: 3px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+.moves .g-best .gm {
+  color: var(--ok);
+}
+.moves .g-inaccuracy button {
+  color: var(--warn);
+}
+.moves .g-mistake button {
+  color: #d9640b;
+}
+.moves .g-blunder button {
+  color: var(--red);
+}
+.analysis .bar {
+  height: 10px;
+  border-radius: 5px;
+  background: #26302c;
+  overflow: hidden;
+}
+.analysis .bar > span {
+  display: block;
+  height: 100%;
+  background: #b3261e;
+  transition: width 0.25s;
+}
+.analysis table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.analysis th,
+.analysis td {
+  padding: 3px 4px;
+  text-align: right;
+}
+.analysis th:first-child,
+.analysis td:first-child {
+  text-align: left;
+  color: var(--muted);
+  font-weight: normal;
+}
+.analysis .g-best {
+  color: var(--ok);
+}
+.analysis .g-inaccuracy {
+  color: var(--warn);
+}
+.analysis .g-mistake {
+  color: #d9640b;
+}
+.analysis .g-blunder {
+  color: var(--red);
+}
+.analysis .verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
 }
 .moves .cn {
   font-family: var(--f-display);
